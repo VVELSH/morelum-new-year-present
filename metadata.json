@@ -1,0 +1,6 @@
+{
+  "name": "Архив EMS · Династия",
+  "description": "Интерактивный новогодний квест для Ани (morelum) от Антона: история из Majestic RP и EMS, три города, мини-игра, скретч-карточки, колесо сертификатов, ёлка с желанием и письмо под салют.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

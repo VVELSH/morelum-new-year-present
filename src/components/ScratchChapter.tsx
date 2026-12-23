@@ -1,0 +1,194 @@
+import {useEffect, useRef} from 'react';
+import {Check, ArrowRight, Eye} from 'lucide-react';
+import {SCRATCH_CARDS, type ScratchCardItem} from '../data/questContent';
+
+interface ScratchTileProps {
+  card: ScratchCardItem;
+  scratched: boolean;
+  onReveal: (id: string) => void;
+}
+
+function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const strokeCountRef = useRef(0);
+
+  useEffect(() => {
+    if (scratched) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#5a4e73');
+    grad.addColorStop(0.5, '#7c6f94');
+    grad.addColorStop(1, '#4b4163');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle metallic diagonal hatch
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 2;
+    for (let x = -h; x < w + h; x += 18) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h, h);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = 'rgba(236, 232, 242, 0.9)';
+    ctx.font = '500 13px Manrope, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Сотри пальцем или мышью', w / 2, h / 2 - 8);
+    ctx.fillStyle = 'rgba(217, 182, 117, 0.85)';
+    ctx.font = '400 11px IBM Plex Mono, monospace';
+    ctx.fillText(card.label, w / 2, h / 2 + 14);
+  }, [scratched, card.label]);
+
+  const scratchAt = (clientX: number, clientY: number) => {
+    if (scratched) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+
+    strokeCountRef.current += 1;
+    if (strokeCountRef.current % 6 === 0) {
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let cleared = 0;
+      const step = 16;
+      for (let i = 3; i < imgData.length; i += 4 * step) {
+        if (imgData[i] < 60) cleared += 1;
+      }
+      const totalSamples = Math.ceil(imgData.length / (4 * step));
+      if (cleared / totalSamples >= 0.4) {
+        onReveal(card.id);
+      }
+    }
+  };
+
+  return (
+    <div className="surface-card flex flex-col justify-between overflow-hidden rounded-2xl p-5">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="font-mono text-xs text-[#a8a2bc]">
+          {card.label} · {card.tag}
+        </span>
+        {scratched ? (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#d9b675]">
+            <Check aria-hidden="true" className="h-3.5 w-3.5" />
+            Открыто
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onReveal(card.id)}
+            className="inline-flex min-h-[28px] items-center gap-1 text-xs text-[#c6c0d8] transition-colors hover:text-[#d9b675]"
+          >
+            <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+            Открыть
+          </button>
+        )}
+      </div>
+
+      <div className="relative h-40 w-full overflow-hidden rounded-xl border border-white/10 bg-[#141122] p-5">
+        <div className="flex h-full flex-col justify-center">
+          <h2 className="text-2xl font-semibold text-[#d9b675]">{card.headline}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#dfd9ec]">{card.note}</p>
+        </div>
+
+        {!scratched && (
+          <canvas
+            ref={canvasRef}
+            width={340}
+            height={160}
+            aria-label={`Защитный слой для ${card.label}`}
+            onPointerDown={(e) => {
+              drawingRef.current = true;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              scratchAt(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (!drawingRef.current) return;
+              scratchAt(e.clientX, e.clientY);
+            }}
+            onPointerUp={() => {
+              drawingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              drawingRef.current = false;
+            }}
+            className="absolute inset-0 h-full w-full cursor-crosshair touch-none rounded-xl"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ScratchChapterProps {
+  scratchedIds: string[];
+  onRevealCard: (id: string) => void;
+  onNextChapter: () => void;
+}
+
+export function ScratchChapter({
+  scratchedIds,
+  onRevealCard,
+  onNextChapter,
+}: ScratchChapterProps) {
+  const allDone = scratchedIds.length >= SCRATCH_CARDS.length;
+
+  return (
+    <section className="space-y-8 pb-16 animate-fade-up">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-xs text-[#d9b675]">
+            Часть 03 · открыто {scratchedIds.length} из {SCRATCH_CARDS.length}
+          </p>
+          <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
+            Скретч-записки
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
+            Сотри защитный слой с шести карточек (или нажми «Открыть», если лень тереть). Когда
+            все будут видны, заберёшь «Розу севера» для ёлки.
+          </p>
+        </div>
+
+        {allDone && (
+          <button
+            type="button"
+            onClick={onNextChapter}
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+          >
+            Дальше: колесо купонов
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {SCRATCH_CARDS.map((card) => (
+          <ScratchTile
+            key={card.id}
+            card={card}
+            scratched={scratchedIds.includes(card.id)}
+            onReveal={onRevealCard}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}

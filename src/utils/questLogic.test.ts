@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_PROGRESS,
+  circleHitsPaddle,
+  clampPlayerX,
+  computeKeyStatus,
+  computeWheelTargetRotation,
+  getCountdownParts,
+  isPasswordValid,
+  pickNextCertificateIndex,
+  resolveArcadeCatch,
+  sanitizeProgress,
+} from './questLogic';
+
+test('password validator accepts September 1, 2026 variants and rejects wrong dates', () => {
+  assert.equal(isPasswordValid('01.09.2026'), true);
+  assert.equal(isPasswordValid('1.9.2026'), true);
+  assert.equal(isPasswordValid('01092026'), true);
+  assert.equal(isPasswordValid('1 сентября 2026'), true);
+  assert.equal(isPasswordValid('01 сентября'), true);
+  assert.equal(isPasswordValid('01.09.26'), true);
+  assert.equal(isPasswordValid('29.12.2026'), false);
+  assert.equal(isPasswordValid(''), false);
+  assert.equal(isPasswordValid('1234'), false);
+});
+
+test('countdown computes remaining time for Tomsk UTC+7 arrival accurately', () => {
+  const target = '2026-12-29T06:50:00+07:00';
+  const targetMs = new Date(target).getTime();
+  const oneDayTwoHours = targetMs - (86400 * 1000 + 2 * 3600 * 1000 + 15 * 60 * 1000 + 30 * 1000);
+  const parts = getCountdownParts(target, oneDayTwoHours);
+  assert.equal(parts.arrived, false);
+  assert.equal(parts.days, 1);
+  assert.equal(parts.hours, 2);
+  assert.equal(parts.minutes, 15);
+  assert.equal(parts.seconds, 30);
+
+  const arrived = getCountdownParts(target, targetMs + 5000);
+  assert.equal(arrived.arrived, true);
+  assert.equal(arrived.totalMs, 0);
+});
+
+test('arcade catch resolves points, mandarin allergy flash, hazards, and win threshold', () => {
+  const mandarin = resolveArcadeCatch('mandarin', 22, 3, 25);
+  assert.equal(mandarin.nextScore, 27);
+  assert.equal(mandarin.nextLives, 3);
+  assert.equal(mandarin.allergyFlash, true);
+  assert.equal(mandarin.wonNow, true);
+
+  const stone = resolveArcadeCatch('stone', 10, 1, 25);
+  assert.equal(stone.nextLives, 0);
+  assert.equal(stone.gameOver, true);
+  assert.equal(stone.nextScore, 10);
+
+  const puppy = resolveArcadeCatch('puppy', 5, 3, 25);
+  assert.equal(puppy.nextScore, 10);
+  assert.equal(puppy.allergyFlash, false);
+  assert.equal(puppy.wonNow, false);
+});
+
+test('clampPlayerX and circleHitsPaddle respect bounds', () => {
+  assert.equal(clampPlayerX(-20, 400, 80), 40);
+  assert.equal(clampPlayerX(500, 400, 80), 360);
+  assert.equal(clampPlayerX(200, 400, 80), 200);
+  assert.equal(circleHitsPaddle(200, 300, 15, 200, 310, 80, 16), true);
+  assert.equal(circleHitsPaddle(50, 100, 15, 200, 310, 80, 16), false);
+});
+
+test('wheel picker avoids already won certificates until all are collected', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  const pickedIdx = pickNextCertificateIndex(ids, ['a', 'b', 'd'], 0.01);
+  assert.equal(ids[pickedIdx], 'c');
+
+  const rot = computeWheelTargetRotation(0, 2, 9, 5);
+  assert.ok(rot > 1800);
+  const slice = 360 / 9;
+  const landedCenter = (2 * slice + slice / 2 + rot) % 360;
+  assert.ok(Math.abs(landedCenter) < 0.001 || Math.abs(landedCenter - 360) < 0.001);
+});
+
+test('computeKeyStatus tracks all 4 keys and sanitizeProgress defaults soundOn to true', () => {
+  const p = sanitizeProgress({
+    unlocked: true,
+    openedEnvelopes: ['1', '2', '3', '4', '5', '6'],
+    arcadeWon: true,
+    scratchedCards: ['s1', 's2', 's3', 's4', 's5', 's6'],
+    spinsUsed: 4,
+  });
+  assert.equal(p.soundOn, true);
+  assert.equal(DEFAULT_PROGRESS.soundOn, true);
+
+  const status = computeKeyStatus(p, 6, 6);
+  assert.equal(status.count, 4);
+  assert.equal(status.allCollected, true);
+});
