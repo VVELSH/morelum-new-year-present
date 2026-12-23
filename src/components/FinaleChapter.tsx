@@ -202,16 +202,9 @@ export function FinaleChapter({
       {/* Interactive Tree & Ornament Shelf */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="surface-card relative overflow-hidden rounded-2xl p-4 sm:p-6 lg:col-span-7">
-          <img
-            src={ASSETS.backdrop}
-            alt=""
-            referrerPolicy="no-referrer"
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
-          />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0e1320]/45 via-[#181526]/70 to-[#0e1320]/95"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0e1320]/55 via-[#181526]/72 to-[#0e1320]/92"
           />
 
           <div className="relative z-10 flex flex-col items-center">

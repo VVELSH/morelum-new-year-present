@@ -131,11 +131,16 @@ export function WheelChapter({
             </div>
 
             <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-2 rounded-full bg-black/45 shadow-xl shadow-black/50"
+            />
+            <div
               style={{
                 transform: `rotate(${rotation}deg)`,
                 transition: spinning ? 'transform 3.3s cubic-bezier(0.16, 0.88, 0.22, 1)' : 'none',
+                willChange: spinning ? 'transform' : 'auto',
               }}
-              className="h-full w-full rounded-full shadow-2xl shadow-black/45 [backface-visibility:hidden]"
+              className="relative z-10 h-full w-full rounded-full [backface-visibility:hidden]"
             >
               <svg viewBox="0 0 400 400" className="h-full w-full">
                 <circle cx="200" cy="200" r="190" fill="#141122" stroke="#d9b675" strokeWidth="3" strokeOpacity="0.6" />

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {Check, ArrowRight, Sparkles} from 'lucide-react';
-import {ARRIVAL_ISO_TOMSK, ASSETS, ROUTE_STOPS} from '../data/questContent';
+import {ARRIVAL_ISO_TOMSK, ROUTE_STOPS} from '../data/questContent';
 import {
   type ChapterId,
   type KeyStatus,
@@ -88,16 +88,9 @@ export function MapHub({
     <div className="space-y-12 pb-16 animate-fade-up">
       {/* Hero banner */}
       <section className="surface-card relative overflow-hidden rounded-2xl">
-        <img
-          src={ASSETS.backdrop}
-          alt=""
-          referrerPolicy="no-referrer"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60"
-        />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e1320]/90 via-[#181526]/70 to-[#181526]/40"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e1320]/85 via-[#181526]/65 to-[#181526]/35"
         />
 
         <div className="relative z-10 grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center">

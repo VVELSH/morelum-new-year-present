@@ -263,11 +263,83 @@ export function ArcadeChapter({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let rafId = 0;
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    bgGrad.addColorStop(0, '#0f1426');
+    bgGrad.addColorStop(0.65, '#19162d');
+    bgGrad.addColorStop(1, '#221a35');
+
+    let rafId: number | null = null;
     let lastTime = performance.now();
 
+    const renderScene = (dt: number) => {
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // Subtle horizon snow hill
+      ctx.fillStyle = 'rgba(218, 224, 242, 0.08)';
+      ctx.beginPath();
+      ctx.moveTo(0, LOGICAL_H);
+      ctx.quadraticCurveTo(LOGICAL_W * 0.28, LOGICAL_H - 42, LOGICAL_W * 0.56, LOGICAL_H - 18);
+      ctx.quadraticCurveTo(LOGICAL_W * 0.82, LOGICAL_H + 4, LOGICAL_W, LOGICAL_H - 36);
+      ctx.lineTo(LOGICAL_W, LOGICAL_H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle background stars (batched into one path)
+      ctx.fillStyle = 'rgba(232, 228, 244, 0.35)';
+      ctx.beginPath();
+      for (let i = 0; i < 18; i += 1) {
+        const sx = ((i * 97) % (LOGICAL_W - 40)) + 20;
+        const sy = ((i * 53) % 160) + 16;
+        const sr = i % 3 === 0 ? 1.5 : 1;
+        ctx.moveTo(sx + sr, sy);
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      // Falling items
+      for (const item of itemsRef.current) {
+        drawItem(ctx, item);
+      }
+
+      // Player catcher (cozy burgundy EMS winter sleigh/tray)
+      const px = playerXRef.current;
+      ctx.save();
+      ctx.translate(px, PADDLE_Y);
+      ctx.fillStyle = '#a63a4b';
+      ctx.strokeStyle = '#d9b675';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-PADDLE_W / 2, -PADDLE_H / 2, PADDLE_W, PADDLE_H, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny medical cross emblem on catcher
+      ctx.fillStyle = '#f2ead9';
+      ctx.fillRect(-2.2, -6.5, 4.4, 13);
+      ctx.fillRect(-6.5, -2.2, 13, 4.4);
+      ctx.restore();
+
+      // Floating score popups
+      const aliveFloats: FloatingText[] = [];
+      for (const fl of floatsRef.current) {
+        fl.y -= 36 * dt;
+        fl.life -= 1.45 * dt;
+        if (fl.life <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fl.life);
+        ctx.font = '600 13px Manrope, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = fl.color;
+        ctx.fillText(fl.text, fl.x, fl.y);
+        ctx.restore();
+        aliveFloats.push(fl);
+      }
+      floatsRef.current = aliveFloats;
+    };
+
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
 
       // Update game simulation
@@ -376,83 +448,27 @@ export function ArcadeChapter({
         itemsRef.current = remaining;
       }
 
-      // Render arena
-      const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
-      grad.addColorStop(0, '#0f1426');
-      grad.addColorStop(0.65, '#19162d');
-      grad.addColorStop(1, '#221a35');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+      renderScene(dt);
 
-      // Subtle horizon snow hill
-      ctx.fillStyle = 'rgba(218, 224, 242, 0.08)';
-      ctx.beginPath();
-      ctx.moveTo(0, LOGICAL_H);
-      ctx.quadraticCurveTo(LOGICAL_W * 0.28, LOGICAL_H - 42, LOGICAL_W * 0.56, LOGICAL_H - 18);
-      ctx.quadraticCurveTo(LOGICAL_W * 0.82, LOGICAL_H + 4, LOGICAL_W, LOGICAL_H - 36);
-      ctx.lineTo(LOGICAL_W, LOGICAL_H);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle background stars
-      ctx.fillStyle = 'rgba(232, 228, 244, 0.35)';
-      for (let i = 0; i < 18; i += 1) {
-        const sx = ((i * 97) % (LOGICAL_W - 40)) + 20;
-        const sy = ((i * 53) % 160) + 16;
-        ctx.beginPath();
-        ctx.arc(sx, sy, i % 3 === 0 ? 1.5 : 1, 0, Math.PI * 2);
-        ctx.fill();
+      if (gameStateRef.current === 'PLAYING' || floatsRef.current.length > 0) {
+        rafId = window.requestAnimationFrame(frame);
+      } else {
+        rafId = null;
       }
-
-      // Falling items
-      for (const item of itemsRef.current) {
-        drawItem(ctx, item);
-      }
-
-      // Player catcher (cozy burgundy EMS winter sleigh/tray)
-      const px = playerXRef.current;
-      ctx.save();
-      ctx.translate(px, PADDLE_Y);
-      ctx.fillStyle = '#a63a4b';
-      ctx.strokeStyle = '#d9b675';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-PADDLE_W / 2, -PADDLE_H / 2, PADDLE_W, PADDLE_H, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      // Tiny medical cross emblem on catcher
-      ctx.fillStyle = '#f2ead9';
-      ctx.fillRect(-2.2, -6.5, 4.4, 13);
-      ctx.fillRect(-6.5, -2.2, 13, 4.4);
-      ctx.restore();
-
-      // Floating score popups
-      const aliveFloats: FloatingText[] = [];
-      for (const fl of floatsRef.current) {
-        fl.y -= 36 * dt;
-        fl.life -= 1.45 * dt;
-        if (fl.life <= 0) continue;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, fl.life);
-        ctx.font = '600 13px Manrope, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = fl.color;
-        ctx.fillText(fl.text, fl.x, fl.y);
-        ctx.restore();
-        aliveFloats.push(fl);
-      }
-      floatsRef.current = aliveFloats;
-
-      rafId = window.requestAnimationFrame(frame);
     };
 
-    rafId = window.requestAnimationFrame(frame);
+    if (gameState === 'PLAYING' || floatsRef.current.length > 0) {
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(frame);
+    } else {
+      renderScene(0);
+    }
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (allergyTimerRef.current !== null) window.clearTimeout(allergyTimerRef.current);
     };
-  }, [drawItem]);
+  }, [drawItem, gameState]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
