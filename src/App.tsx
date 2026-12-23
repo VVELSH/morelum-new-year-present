@@ -5,10 +5,17 @@
 
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Volume2, VolumeX, Menu, X} from 'lucide-react';
-import {ENVELOPES, SCRATCH_CARDS} from './data/questContent';
+import {
+  CERTIFICATES,
+  ENVELOPES,
+  ORNAMENTS,
+  SCRATCH_CARDS,
+  TREE_SLOTS,
+} from './data/questContent';
 import {
   type ChapterId,
   DEFAULT_PROGRESS,
+  type ProgressAllowlists,
   type QuestProgress,
   STORAGE_KEY,
   WHEEL_REQUIRED_SPINS,
@@ -44,21 +51,24 @@ const NAV_ITEMS: Array<{id: ChapterId; label: string}> = [
   {id: 'finale', label: 'Ёлка'},
 ];
 
+const PROGRESS_ALLOWLISTS: ProgressAllowlists = {
+  envelopeIds: ENVELOPES.map((e) => e.id),
+  scratchIds: SCRATCH_CARDS.map((c) => c.id),
+  certificateIds: CERTIFICATES.map((c) => c.id),
+  ornamentIds: ORNAMENTS.map((o) => o.id),
+  slotIds: TREE_SLOTS.map((s) => s.id),
+};
+
 function loadInitialProgress(): QuestProgress {
   let base = {...DEFAULT_PROGRESS};
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        base = sanitizeProgress(JSON.parse(saved));
+        base = sanitizeProgress(JSON.parse(saved), PROGRESS_ALLOWLISTS);
       }
     } catch {
       // ignore corrupted storage
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      base.unlocked = true;
     }
   }
   return base;
@@ -66,6 +76,7 @@ function loadInitialProgress(): QuestProgress {
 
 export default function App() {
   const [progress, setProgress] = useState<QuestProgress>(loadInitialProgress);
+  const progressRef = useRef<QuestProgress>(progress);
   const [activeChapter, setActiveChapter] = useState<ChapterId>('map');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [fireworkSignal, setFireworkSignal] = useState(0);
@@ -73,6 +84,11 @@ export default function App() {
   const [chapterTransition, setChapterTransition] = useState<TransitionState | null>(null);
   const transitionIdRef = useRef(0);
   const transitionTimersRef = useRef<{swap?: number; done?: number}>({});
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    progressRef.current = progress;
+  }, [progress]);
 
   const keyStatus = useMemo(
     () => computeKeyStatus(progress, ENVELOPES.length, SCRATCH_CARDS.length),
@@ -107,8 +123,12 @@ export default function App() {
 
   const showToast = (message: string) => {
     setToast(message);
-    window.setTimeout(() => {
-      setToast((curr) => (curr === message ? null : curr));
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
     }, 3400);
   };
 
@@ -117,6 +137,7 @@ export default function App() {
     return () => {
       if (timers.swap !== undefined) window.clearTimeout(timers.swap);
       if (timers.done !== undefined) window.clearTimeout(timers.done);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -164,56 +185,60 @@ export default function App() {
   };
 
   const handleOpenEnvelope = (id: string) => {
-    setProgress((prev) => {
-      if (prev.openedEnvelopes.includes(id)) return prev;
-      const next = [...prev.openedEnvelopes, id];
-      if (next.length === ENVELOPES.length) {
-        soundEngine.playChime('success');
-        showToast('Получен ключ: Знак EMS для ёлки');
-      }
-      return {...prev, openedEnvelopes: next};
-    });
+    const curr = progressRef.current;
+    if (curr.openedEnvelopes.includes(id)) return;
+    const next = [...curr.openedEnvelopes, id];
+    const nextProgress = {...curr, openedEnvelopes: next};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (next.length === ENVELOPES.length) {
+      soundEngine.playChime('success');
+      showToast('Получен ключ: Знак EMS для ёлки');
+    }
   };
 
   const handleFinishArcade = (score: number, won: boolean) => {
-    setProgress((prev) => {
-      const gainedNow = won && !prev.arcadeWon;
-      if (gainedNow) {
-        showToast('Получен ключ: Мандарин в инее для ёлки');
-      }
-      return {
-        ...prev,
-        bestScore: Math.max(prev.bestScore, score),
-        arcadeWon: prev.arcadeWon || won,
-      };
-    });
+    const curr = progressRef.current;
+    const gainedNow = won && !curr.arcadeWon;
+    const nextProgress = {
+      ...curr,
+      bestScore: Math.max(curr.bestScore, score),
+      arcadeWon: curr.arcadeWon || won,
+    };
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (gainedNow) {
+      showToast('Получен ключ: Мандарин в инее для ёлки');
+    }
   };
 
   const handleRevealScratch = (id: string) => {
-    setProgress((prev) => {
-      if (prev.scratchedCards.includes(id)) return prev;
-      const next = [...prev.scratchedCards, id];
-      soundEngine.playChime('catch');
-      if (next.length === SCRATCH_CARDS.length) {
-        soundEngine.playChime('success');
-        showToast('Получен ключ: Роза севера для ёлки');
-      }
-      return {...prev, scratchedCards: next};
-    });
+    const curr = progressRef.current;
+    if (curr.scratchedCards.includes(id)) return;
+    const next = [...curr.scratchedCards, id];
+    const nextProgress = {...curr, scratchedCards: next};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    soundEngine.playChime('catch');
+    if (next.length === SCRATCH_CARDS.length) {
+      soundEngine.playChime('success');
+      showToast('Получен ключ: Роза севера для ёлки');
+    }
   };
 
   const handleWinCertificate = (id: string) => {
-    setProgress((prev) => {
-      const nextSpins = prev.spinsUsed + 1;
-      const nextWon = prev.wonCertificates.includes(id)
-        ? prev.wonCertificates
-        : [...prev.wonCertificates, id];
-      if (prev.spinsUsed < WHEEL_REQUIRED_SPINS && nextSpins >= WHEEL_REQUIRED_SPINS) {
-        soundEngine.playChime('success');
-        showToast('Получен ключ: Корона Династии для ёлки');
-      }
-      return {...prev, spinsUsed: nextSpins, wonCertificates: nextWon};
-    });
+    const curr = progressRef.current;
+    const nextSpins = curr.spinsUsed + 1;
+    const nextWon = curr.wonCertificates.includes(id)
+      ? curr.wonCertificates
+      : [...curr.wonCertificates, id];
+    const nextProgress = {...curr, spinsUsed: nextSpins, wonCertificates: nextWon};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (curr.spinsUsed < WHEEL_REQUIRED_SPINS && nextSpins >= WHEEL_REQUIRED_SPINS) {
+      soundEngine.playChime('success');
+      showToast('Получен ключ: Корона Династии для ёлки');
+    }
   };
 
   const handleToggleCertificateUsed = (id: string) => {
@@ -229,35 +254,41 @@ export default function App() {
   };
 
   const handleCompleteMemory = (moves: number) => {
-    setProgress((prev) => {
-      if (!prev.memoryWon) {
-        showToast('Получен ключ: Колокольчик для ёлки');
-      }
-      const nextBest = prev.memoryBestMoves > 0 ? Math.min(prev.memoryBestMoves, moves) : moves;
-      return {...prev, memoryWon: true, memoryBestMoves: nextBest};
-    });
+    const curr = progressRef.current;
+    const gainedNow = !curr.memoryWon;
+    const nextBest = curr.memoryBestMoves > 0 ? Math.min(curr.memoryBestMoves, moves) : moves;
+    const nextProgress = {...curr, memoryWon: true, memoryBestMoves: nextBest};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (gainedNow) {
+      showToast('Получен ключ: Колокольчик для ёлки');
+    }
   };
 
   const handleCompleteRoute = () => {
-    setProgress((prev) => {
-      if (!prev.routeWon) {
-        showToast('Получен ключ: Билет в Томск для ёлки');
-      }
-      return {...prev, routeWon: true};
-    });
+    const curr = progressRef.current;
+    const gainedNow = !curr.routeWon;
+    const nextProgress = {...curr, routeWon: true};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (gainedNow) {
+      showToast('Получен ключ: Билет в Томск для ёлки');
+    }
   };
 
   const handleFinishSort = (score: number, won: boolean) => {
-    setProgress((prev) => {
-      if (won && !prev.sortWon) {
-        showToast('Получен ключ: Кружка чая для ёлки');
-      }
-      return {
-        ...prev,
-        sortWon: prev.sortWon || won,
-        sortBestScore: Math.max(prev.sortBestScore, score),
-      };
-    });
+    const curr = progressRef.current;
+    const gainedNow = won && !curr.sortWon;
+    const nextProgress = {
+      ...curr,
+      sortWon: curr.sortWon || won,
+      sortBestScore: Math.max(curr.sortBestScore, score),
+    };
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
+    if (gainedNow) {
+      showToast('Получен ключ: Кружка чая для ёлки');
+    }
   };
 
   const handlePlaceOrnament = (slotId: string, ornamentId: string) => {
@@ -270,6 +301,15 @@ export default function App() {
         }
       }
       nextMap[slotId] = ornamentId;
+      return {...prev, placedOrnaments: nextMap};
+    });
+  };
+
+  const handleRemoveOrnament = (slotId: string) => {
+    soundEngine.playChime('tick');
+    setProgress((prev) => {
+      const nextMap = {...prev.placedOrnaments};
+      delete nextMap[slotId];
       return {...prev, placedOrnaments: nextMap};
     });
   };
@@ -287,18 +327,33 @@ export default function App() {
     setProgress((prev) => ({...prev, wishText: wish}));
   };
 
+  const handleResetProgress = () => {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    const fresh: QuestProgress = {...DEFAULT_PROGRESS, soundOn: progressRef.current.soundOn};
+    progressRef.current = fresh;
+    setProgress(fresh);
+    setActiveChapter('map');
+    setMobileMenuOpen(false);
+    window.scrollTo({top: 0, behavior: 'auto'});
+  };
+
   const triggerFireworks = () => {
     soundEngine.playChime('firework');
     setFireworkSignal((n) => n + 1);
   };
 
   const toggleSound = () => {
-    setProgress((prev) => {
-      const next = !prev.soundOn;
-      soundEngine.setEnabled(next);
-      if (next) soundEngine.unlockAndStartIfEnabled();
-      return {...prev, soundOn: next};
-    });
+    const curr = progressRef.current;
+    const next = !curr.soundOn;
+    soundEngine.setEnabled(next);
+    if (next) soundEngine.unlockAndStartIfEnabled();
+    const nextProgress = {...curr, soundOn: next};
+    progressRef.current = nextProgress;
+    setProgress(nextProgress);
   };
 
   if (!progress.unlocked) {
@@ -343,6 +398,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => navigate(item.id)}
                   className={`inline-flex items-center gap-1.5 border-b-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 xl:text-sm ${
                     active
@@ -410,6 +466,7 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={activeChapter === item.id ? 'page' : undefined}
                     onClick={() => navigate(item.id)}
                     className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap ${
                       activeChapter === item.id
@@ -444,6 +501,7 @@ export default function App() {
             memoryBestMoves={progress.memoryBestMoves}
             sortBestScore={progress.sortBestScore}
             onNavigate={navigate}
+            onResetProgress={handleResetProgress}
           />
         )}
 
@@ -516,6 +574,7 @@ export default function App() {
             wishText={progress.wishText}
             wonCertificateIds={progress.wonCertificates}
             onPlaceOrnament={handlePlaceOrnament}
+            onRemoveOrnament={handleRemoveOrnament}
             onAutoDecorate={handleAutoDecorate}
             onClearTree={handleClearTree}
             onSaveWish={handleSaveWish}
@@ -532,7 +591,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-up fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-sm font-medium text-[#ece8f2] shadow-xl shadow-black/40 whitespace-nowrap"
+          className="animate-fade-up fixed bottom-5 left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-center text-sm font-medium leading-snug text-[#ece8f2] shadow-xl shadow-black/40"
         >
           {toast}
         </div>

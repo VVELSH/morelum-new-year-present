@@ -1,10 +1,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight, Heart, RotateCcw, Check, Play} from 'lucide-react';
-import {SORT_DECK, type SortCardDef} from '../data/questContent';
+import {ARRIVAL_ISO_TOMSK, SORT_DECK, type SortCardDef} from '../data/questContent';
 import {
   SORT_MAX_LIVES,
   SORT_TARGET_SCORE,
   type SortChoice,
+  getCountdownParts,
   resolveSortChoice,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
@@ -42,7 +43,9 @@ export function SortChapter({
   const [lives, setLives] = useState(SORT_MAX_LIVES);
   const [feedback, setFeedback] = useState<{text: string; ok: boolean} | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
+  const dragOffsetRef = useRef(0);
   const swipeStartXRef = useRef<number | null>(null);
+  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   const startRound = useCallback(() => {
     setDeck(shuffledDeck());
@@ -50,10 +53,18 @@ export function SortChapter({
     setScore(0);
     setLives(SORT_MAX_LIVES);
     setFeedback(null);
+    dragOffsetRef.current = 0;
+    setDragOffsetX(0);
     setPhase('PLAYING');
   }, []);
 
-  const currentCard = deck[index];
+  const rawCard = deck[index];
+  const currentCard =
+    rawCard && arrivalPassed && rawCard.id === 's-ticket'
+      ? {...rawCard, detail: 'Наша четвёртая встреча в Томске'}
+      : rawCard && arrivalPassed && rawCard.id === 's-hugs'
+        ? {...rawCard, detail: 'В любой момент нашей встречи'}
+        : rawCard;
 
   const handleChoice = useCallback(
     (choice: SortChoice) => {
@@ -197,18 +208,22 @@ export function SortChapter({
               }}
               onPointerMove={(e) => {
                 if (swipeStartXRef.current === null) return;
-                setDragOffsetX(e.clientX - swipeStartXRef.current);
+                const offset = e.clientX - swipeStartXRef.current;
+                dragOffsetRef.current = offset;
+                setDragOffsetX(offset);
               }}
               onPointerUp={() => {
                 if (swipeStartXRef.current === null) return;
-                const dx = dragOffsetX;
+                const dx = dragOffsetRef.current;
                 swipeStartXRef.current = null;
+                dragOffsetRef.current = 0;
                 setDragOffsetX(0);
                 if (dx <= -65) handleChoice('drop');
                 else if (dx >= 65) handleChoice('keep');
               }}
               onPointerCancel={() => {
                 swipeStartXRef.current = null;
+                dragOffsetRef.current = 0;
                 setDragOffsetX(0);
               }}
               style={{
@@ -259,10 +274,12 @@ export function SortChapter({
             {feedback && (
               <p
                 role="status"
+                aria-live="polite"
                 className={`mt-4 text-center text-xs font-medium ${
                   feedback.ok ? 'text-[#d9b675]' : 'text-[#e08b97]'
                 }`}
               >
+                {feedback.ok ? 'Прошлый выбор: ' : 'Мимо: '}
                 {feedback.text}
               </p>
             )}
@@ -307,6 +324,9 @@ export function SortChapter({
             <p className="mt-2 text-sm text-[#c6c0d8]">
               Верных выборов: {score} из {SORT_TARGET_SCORE}. Попробуем ещё раз?
             </p>
+            {feedback && (
+              <p className="mt-2 text-xs font-medium text-[#e08b97]">{feedback.text}</p>
+            )}
             <button
               type="button"
               onClick={startRound}

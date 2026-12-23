@@ -20,22 +20,27 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
-    const grad = ctx.createLinearGradient(0, 0, w, h);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = 340;
+    const cssH = 160;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const grad = ctx.createLinearGradient(0, 0, cssW, cssH);
     grad.addColorStop(0, '#5a4e73');
     grad.addColorStop(0.5, '#7c6f94');
     grad.addColorStop(1, '#4b4163');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, cssW, cssH);
 
     // Subtle metallic diagonal hatch
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
     ctx.lineWidth = 2;
-    for (let x = -h; x < w + h; x += 18) {
+    for (let x = -cssH; x < cssW + cssH; x += 18) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
-      ctx.lineTo(x + h, h);
+      ctx.lineTo(x + cssH, cssH);
       ctx.stroke();
     }
 
@@ -43,11 +48,29 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     ctx.font = '500 13px Manrope, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Сотри пальцем или мышью', w / 2, h / 2 - 8);
+    ctx.fillText('Сотри пальцем или мышью', cssW / 2, cssH / 2 - 8);
     ctx.fillStyle = 'rgba(217, 182, 117, 0.85)';
     ctx.font = '400 11px IBM Plex Mono, monospace';
-    ctx.fillText(card.label, w / 2, h / 2 + 14);
+    ctx.fillText(card.label, cssW / 2, cssH / 2 + 14);
   }, [scratched, card.label]);
+
+  const checkClearedRatio = () => {
+    if (scratched) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let cleared = 0;
+    const step = 24;
+    for (let i = 3; i < imgData.length; i += 4 * step) {
+      if (imgData[i] < 60) cleared += 1;
+    }
+    const totalSamples = Math.ceil(imgData.length / (4 * step));
+    if (cleared / totalSamples >= 0.4) {
+      onReveal(card.id);
+    }
+  };
 
   const scratchAt = (clientX: number, clientY: number) => {
     if (scratched) return;
@@ -56,8 +79,8 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+    const x = ((clientX - rect.left) / rect.width) * 340;
+    const y = ((clientY - rect.top) / rect.height) * 160;
 
     ctx.globalCompositeOperation = 'destination-out';
     ctx.beginPath();
@@ -66,17 +89,8 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     ctx.globalCompositeOperation = 'source-over';
 
     strokeCountRef.current += 1;
-    if (strokeCountRef.current % 6 === 0) {
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let cleared = 0;
-      const step = 16;
-      for (let i = 3; i < imgData.length; i += 4 * step) {
-        if (imgData[i] < 60) cleared += 1;
-      }
-      const totalSamples = Math.ceil(imgData.length / (4 * step));
-      if (cleared / totalSamples >= 0.4) {
-        onReveal(card.id);
-      }
+    if (strokeCountRef.current % 8 === 0) {
+      checkClearedRatio();
     }
   };
 
@@ -127,6 +141,7 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
           }}
           onPointerUp={() => {
             drawingRef.current = false;
+            checkClearedRatio();
           }}
           onPointerCancel={() => {
             drawingRef.current = false;
@@ -193,6 +208,19 @@ export function ScratchChapter({
           />
         ))}
       </div>
+
+      {allDone && (
+        <div className="flex justify-center pt-2 sm:justify-end">
+          <button
+            type="button"
+            onClick={onNextChapter}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+          >
+            Дальше: колесо купонов
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </section>
   );
 }

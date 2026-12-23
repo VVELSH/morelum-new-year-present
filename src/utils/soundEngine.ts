@@ -16,9 +16,29 @@ class WinterSoundEngine {
   private stepIndex = 0;
   private enabled = true;
   private unlocked = false;
+  private visibilityBound = false;
+
+  private bindVisibilityListener(): void {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    this.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.stopLoop();
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else if (this.enabled && this.unlocked) {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.startLoop();
+      }
+    });
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.bindVisibilityListener();
     const AudioCtx =
       window.AudioContext || (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
     if (!AudioCtx) return null;
@@ -39,7 +59,10 @@ class WinterSoundEngine {
     this.enabled = next;
     if (!next) {
       this.stopLoop();
-    } else if (this.unlocked) {
+    } else if (this.unlocked && (typeof document === 'undefined' || !document.hidden)) {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
       this.startLoop();
     }
   }
@@ -48,14 +71,17 @@ class WinterSoundEngine {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.startLoop();
+    if (typeof document === 'undefined' || !document.hidden) {
+      this.startLoop();
+    }
   }
 
   private startLoop(): void {
     if (this.loopTimer !== null || !this.enabled) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     this.playStep();
     this.loopTimer = window.setInterval(() => {
-      if (!this.enabled) {
+      if (!this.enabled || (typeof document !== 'undefined' && document.hidden)) {
         this.stopLoop();
         return;
       }

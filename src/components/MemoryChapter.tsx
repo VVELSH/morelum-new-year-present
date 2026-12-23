@@ -11,7 +11,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import {ASSETS, MEMORY_PAIRS, type MemoryPairDef} from '../data/questContent';
-import {buildMemoryDeck, type MemoryCardInstance} from '../utils/questLogic';
+import {buildMemoryDeck, getRussianPlural, type MemoryCardInstance} from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
 
 interface MemoryChapterProps {
@@ -207,7 +207,7 @@ export function MemoryChapter({
               <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#d9b675]" />
               <p className="text-sm text-[#ece8f2]">
                 {roundWon
-                  ? `Все пары найдены за ${moves} ходов. «Колокольчик» уже в коробке для ёлки.`
+                  ? `Все пары найдены за ${moves} ${getRussianPlural(moves, 'ход', 'хода', 'ходов')}. «Колокольчик» уже в коробке для ёлки.`
                   : 'Эта часть уже пройдена: «Колокольчик» ждёт на финальной ёлке.'}
               </p>
             </div>

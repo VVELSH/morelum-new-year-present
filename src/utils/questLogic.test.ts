@@ -8,14 +8,39 @@ import {
   computeKeyStatus,
   computeWheelTargetRotation,
   createInitialRouteBoard,
+  createRouteBoard,
   evaluateRouteBoard,
+  formatPasswordInput,
   getCountdownParts,
+  getRussianPlural,
   isPasswordValid,
   pickNextCertificateIndex,
   resolveArcadeCatch,
   resolveSortChoice,
   sanitizeProgress,
 } from './questLogic';
+
+test('password auto-formatter formats digits into DD.MM.YYYY while keeping words intact', () => {
+  assert.equal(formatPasswordInput(''), '');
+  assert.equal(formatPasswordInput('01'), '01');
+  assert.equal(formatPasswordInput('010'), '01.0');
+  assert.equal(formatPasswordInput('0109'), '01.09');
+  assert.equal(formatPasswordInput('01092026'), '01.09.2026');
+  assert.equal(formatPasswordInput('01.09.2026'), '01.09.2026');
+  assert.equal(formatPasswordInput('01.'), '01');
+  assert.equal(formatPasswordInput('1 сентября'), '1 сентября');
+  assert.equal(formatPasswordInput('  01  сентября'), '01 сентября');
+  assert.equal(isPasswordValid(formatPasswordInput('01092026')), true);
+});
+
+test('getRussianPlural selects correct singular, paucal, and plural forms', () => {
+  assert.equal(getRussianPlural(1, 'ход', 'хода', 'ходов'), 'ход');
+  assert.equal(getRussianPlural(2, 'ход', 'хода', 'ходов'), 'хода');
+  assert.equal(getRussianPlural(5, 'ход', 'хода', 'ходов'), 'ходов');
+  assert.equal(getRussianPlural(11, 'ход', 'хода', 'ходов'), 'ходов');
+  assert.equal(getRussianPlural(21, 'ход', 'хода', 'ходов'), 'ход');
+  assert.equal(getRussianPlural(24, 'ход', 'хода', 'ходов'), 'хода');
+});
 
 test('password validator accepts September 1, 2026 variants and rejects wrong dates', () => {
   assert.equal(isPasswordValid('01.09.2026'), true);
@@ -83,19 +108,36 @@ test('wheel picker avoids already won certificates until all are collected', () 
   assert.ok(Math.abs(landedCenter) < 0.001 || Math.abs(landedCenter - 360) < 0.001);
 });
 
-test('computeKeyStatus tracks all 7 keys and sanitizeProgress defaults soundOn to true', () => {
-  const p = sanitizeProgress({
-    unlocked: true,
-    openedEnvelopes: ['1', '2', '3', '4', '5', '6'],
-    arcadeWon: true,
-    scratchedCards: ['s1', 's2', 's3', 's4', 's5', 's6'],
-    spinsUsed: 4,
-    memoryWon: true,
-    routeWon: true,
-    sortWon: false,
-  });
+test('computeKeyStatus tracks all 7 keys and sanitizeProgress deduplicates and validates IDs', () => {
+  const p = sanitizeProgress(
+    {
+      unlocked: true,
+      openedEnvelopes: ['env-1', 'env-1', 'bogus', 'env-2', 'env-3', 'env-4', 'env-5', 'env-6'],
+      arcadeWon: true,
+      scratchedCards: ['s1', 's1', 's2', 's3', 's4', 's5', 's6'],
+      spinsUsed: 4,
+      memoryWon: true,
+      routeWon: true,
+      sortWon: false,
+      placedOrnaments: {top: 'orn-star', s1: 'orn-star', fakeSlot: 'orn-emblem'},
+    },
+    {
+      envelopeIds: ['env-1', 'env-2', 'env-3', 'env-4', 'env-5', 'env-6'],
+      scratchIds: ['s1', 's2', 's3', 's4', 's5', 's6'],
+      ornamentIds: ['orn-star', 'orn-emblem'],
+      slotIds: ['top', 's1'],
+    },
+  );
   assert.equal(p.soundOn, true);
   assert.equal(DEFAULT_PROGRESS.soundOn, true);
+  assert.deepEqual(p.openedEnvelopes, ['env-1', 'env-2', 'env-3', 'env-4', 'env-5', 'env-6']);
+  assert.deepEqual(p.placedOrnaments, {top: 'orn-star'});
+
+  const dupOnly = sanitizeProgress(
+    {openedEnvelopes: ['env-1', 'env-1', 'env-1', 'env-1', 'env-1', 'env-1']},
+    {envelopeIds: ['env-1', 'env-2', 'env-3', 'env-4', 'env-5', 'env-6']},
+  );
+  assert.equal(dupOnly.openedEnvelopes.length, 1);
 
   const partial = computeKeyStatus(p, 6, 6);
   assert.equal(partial.count, 6);
@@ -119,11 +161,16 @@ test('buildMemoryDeck creates balanced shuffled pairs', () => {
   assert.equal(counts.get('puppy'), 2);
 });
 
-test('evaluateRouteBoard detects unsolved initial board and solved winding route', () => {
+test('evaluateRouteBoard detects unsolved initial board, scenery tiles, replay shuffle, and solved route', () => {
   const initial = createInitialRouteBoard();
   const res0 = evaluateRouteBoard(initial);
   assert.equal(res0.solved, false);
   assert.equal(res0.reachedGoal, false);
+  assert.equal(initial.find((t) => t.id === '1-2')?.shape, 'empty');
+  assert.equal(initial.find((t) => t.id === '2-2')?.fixed, true);
+
+  const shuffled = createRouteBoard(true, () => 0.5);
+  assert.equal(evaluateRouteBoard(shuffled).solved, false);
 
   const solvedBoard = initial.map((tile) => {
     if (tile.id === '0-0') return {...tile, rotation: 1}; // E-S

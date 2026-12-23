@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {Check, ArrowRight, RotateCw, Copy} from 'lucide-react';
-import {CERTIFICATES, type CertificateItem} from '../data/questContent';
+import {ARRIVAL_ISO_TOMSK, CERTIFICATES, type CertificateItem} from '../data/questContent';
 import {
   WHEEL_REQUIRED_SPINS,
   computeWheelTargetRotation,
+  getCountdownParts,
   pickNextCertificateIndex,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
@@ -60,13 +61,31 @@ export function WheelChapter({
   const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const pendingPrizeRef = useRef<CertificateItem | null>(null);
+  const onWinRef = useRef(onWinCertificate);
+  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
+
+  useEffect(() => {
+    onWinRef.current = onWinCertificate;
+  }, [onWinCertificate]);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (pendingPrizeRef.current) {
+        onWinRef.current(pendingPrizeRef.current.id);
+        pendingPrizeRef.current = null;
+      }
     };
   }, []);
+
+  const getCertificateDesc = (cert: CertificateItem): string => {
+    if (cert.id === 'cert-hugs' && arrivalPassed) {
+      return 'Действует в любой момент встречи в Томске, без ограничения по времени.';
+    }
+    return cert.description;
+  };
 
   const flashCopyState = (id: string, ok: boolean) => {
     if (ok) {
@@ -110,13 +129,15 @@ export function WheelChapter({
 
     setSpinning(true);
     setLatestWin(null);
+    pendingPrizeRef.current = prize;
     soundEngine.playChime('tick');
     setRotation(targetRot);
 
     timerRef.current = window.setTimeout(() => {
+      pendingPrizeRef.current = null;
       setSpinning(false);
       setLatestWin(prize);
-      onWinCertificate(prize.id);
+      onWinRef.current(prize.id);
       soundEngine.playChime('catch');
     }, 3400);
   };
@@ -191,8 +212,12 @@ export function WheelChapter({
                   const mid = start + sliceAngle / 2;
                   const textPos = polarToCartesian(200, 200, 114, mid);
                   const isWon = wonIds.includes(cert.id);
-                  const rimLabel =
-                    cert.id === 'cert-hugs' ? 'Обнимашки' : cert.shortTitle;
+                  const rimLines =
+                    cert.id === 'cert-hugs'
+                      ? ['Обнимашки', 'и массаж']
+                      : cert.id === 'cert-show'
+                        ? ['Беременна', 'в 16']
+                        : [cert.shortTitle];
                   const textAngle = mid > 180 ? mid + 90 : mid - 90;
                   return (
                     <g key={cert.id}>
@@ -206,14 +231,26 @@ export function WheelChapter({
                         x={textPos.x}
                         y={textPos.y}
                         fill={isWon ? '#d9b675' : '#ece8f2'}
-                        fontSize="11.5"
+                        fontSize={rimLines.length > 1 ? '10.5' : '11.5'}
                         fontFamily="Manrope, sans-serif"
                         fontWeight="600"
                         textAnchor="middle"
                         dominantBaseline="middle"
                         transform={`rotate(${textAngle}, ${textPos.x}, ${textPos.y})`}
                       >
-                        {rimLabel}
+                        {rimLines.length > 1 ? (
+                          rimLines.map((line, li) => (
+                            <tspan
+                              key={line}
+                              x={textPos.x}
+                              dy={li === 0 ? '-0.45em' : '1.15em'}
+                            >
+                              {line}
+                            </tspan>
+                          ))
+                        ) : (
+                          rimLines[0]
+                        )}
                       </text>
                     </g>
                   );
@@ -250,11 +287,15 @@ export function WheelChapter({
           </button>
 
           {latestWin && (
-            <div className="animate-fade-up mt-5 w-full rounded-xl border border-[#d9b675]/40 bg-[#221b36] p-4 text-center">
+            <div
+              role="status"
+              aria-live="polite"
+              className="animate-fade-up mt-5 w-full rounded-xl border border-[#d9b675]/40 bg-[#221b36] p-4 text-center"
+            >
               <p className="font-mono text-xs text-[#d9b675]">Выпал купон · {latestWin.code}</p>
               <h2 className="mt-1 text-2xl font-semibold text-[#ece8f2]">{latestWin.title}</h2>
               <p className="mt-1 text-xs leading-relaxed text-[#c6c0d8]">
-                {latestWin.description}
+                {getCertificateDesc(latestWin)}
               </p>
             </div>
           )}
@@ -313,7 +354,7 @@ export function WheelChapter({
                         {cert.title}
                       </h3>
                       <p className="mt-0.5 text-xs leading-relaxed text-[#a8a2bc]">
-                        {cert.description}
+                        {getCertificateDesc(cert)}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-2">

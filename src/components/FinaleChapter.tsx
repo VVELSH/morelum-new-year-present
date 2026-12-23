@@ -1,5 +1,5 @@
 import {type FormEvent, useEffect, useRef, useState} from 'react';
-import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download} from 'lucide-react';
+import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, X} from 'lucide-react';
 import {
   ARRIVAL_ISO_TOMSK,
   ASSETS,
@@ -135,6 +135,7 @@ interface FinaleChapterProps {
   wishText: string;
   wonCertificateIds: string[];
   onPlaceOrnament: (slotId: string, ornamentId: string) => void;
+  onRemoveOrnament: (slotId: string) => void;
   onAutoDecorate: (placements: Record<string, string>) => void;
   onClearTree: () => void;
   onSaveWish: (wish: string) => void;
@@ -148,6 +149,7 @@ export function FinaleChapter({
   wishText,
   wonCertificateIds,
   onPlaceOrnament,
+  onRemoveOrnament,
   onAutoDecorate,
   onClearTree,
   onSaveWish,
@@ -159,15 +161,31 @@ export function FinaleChapter({
   const [wishSavedNotice, setWishSavedNotice] = useState(false);
   const [wishCopyStatus, setWishCopyStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
   const [cardSaved, setCardSaved] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
   const [cardGenerating, setCardGenerating] = useState(false);
+  const [confirmAuto, setConfirmAuto] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const cardTimerRef = useRef<number | null>(null);
+  const wishTimerRef = useRef<number | null>(null);
   const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (cardTimerRef.current !== null) window.clearTimeout(cardTimerRef.current);
+      if (wishTimerRef.current !== null) window.clearTimeout(wishTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!cardPreviewUrl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCardPreviewUrl(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cardPreviewUrl]);
 
   const isOrnamentUnlocked = (orn: OrnamentDef): boolean => {
     if (!orn.requiredKey) return true;
@@ -179,7 +197,7 @@ export function FinaleChapter({
   const lightsOn = placedCount >= MIN_ORNAMENTS_FOR_LETTER;
   const letterUnlocked = keyStatus.allCollected && lightsOn;
 
-  const handleAutoDecorate = () => {
+  const runAutoDecorate = () => {
     const unlocked = ORNAMENTS.filter(isOrnamentUnlocked);
     const nextMap: Record<string, string> = {};
     const star = unlocked.find((o) => o.kind === 'star');
@@ -191,8 +209,18 @@ export function FinaleChapter({
     rest.forEach((orn, i) => {
       if (bodySlots[i]) nextMap[bodySlots[i].id] = orn.id;
     });
+    setConfirmAuto(false);
+    setSelectedOrnamentId(null);
     onAutoDecorate(nextMap);
     onFireworks();
+  };
+
+  const handleAutoDecorateClick = () => {
+    if (placedCount > 0 && !confirmAuto) {
+      setConfirmAuto(true);
+      return;
+    }
+    runAutoDecorate();
   };
 
   const handleCopyWish = async () => {
@@ -206,16 +234,31 @@ export function FinaleChapter({
   const handleDownloadCard = async () => {
     if (cardGenerating) return;
     setCardGenerating(true);
+    setCardError(null);
     try {
-      await downloadKeepsakeCard({
+      const result = await downloadKeepsakeCard({
         placedOrnaments,
         wishText,
         wonCertificateIds,
         keysCount: keyStatus.count,
         keysTotal: keyStatus.total,
       });
-      setCardSaved(true);
-      window.setTimeout(() => setCardSaved(false), 2200);
+      setCardSaved(result.downloaded);
+      if (!result.downloaded) {
+        setCardPreviewUrl(result.dataUrl);
+      } else {
+        // Also let mobile WebView users preview/long-press if browser ignored download
+        const isMobileWebView = /iPhone|iPad|iPod|Telegram|FBAN|FBAV|Instagram|VKClient/i.test(
+          navigator.userAgent,
+        );
+        if (isMobileWebView) {
+          setCardPreviewUrl(result.dataUrl);
+        }
+      }
+      if (cardTimerRef.current !== null) window.clearTimeout(cardTimerRef.current);
+      cardTimerRef.current = window.setTimeout(() => setCardSaved(false), 2200);
+    } catch {
+      setCardError('Не вышло собрать открытку. Попробуй ещё раз.');
     } finally {
       setCardGenerating(false);
     }
@@ -228,16 +271,31 @@ export function FinaleChapter({
     onSaveWish(cleaned);
     onFireworks();
     setWishSavedNotice(true);
-    window.setTimeout(() => setWishSavedNotice(false), 2600);
+    if (wishTimerRef.current !== null) window.clearTimeout(wishTimerRef.current);
+    wishTimerRef.current = window.setTimeout(() => setWishSavedNotice(false), 2600);
   };
 
   const handleSlotClick = (slotId: string) => {
+    const occupied = Boolean(placedOrnaments[slotId]);
     if (selectedOrnamentId) {
       onPlaceOrnament(slotId, selectedOrnamentId);
       setSelectedOrnamentId(null);
       return;
     }
-    // Quick convenience: place the first available unplaced ornament
+    if (occupied) {
+      onRemoveOrnament(slotId);
+      return;
+    }
+    // Quick convenience: prefer star on top slot, otherwise first unplaced ornament
+    if (slotId === 'top') {
+      const star = ORNAMENTS.find(
+        (o) => o.kind === 'star' && isOrnamentUnlocked(o) && !placedIds.has(o.id),
+      );
+      if (star) {
+        onPlaceOrnament(slotId, star.id);
+        return;
+      }
+    }
     const next = ORNAMENTS.find((o) => isOrnamentUnlocked(o) && !placedIds.has(o.id));
     if (next) {
       onPlaceOrnament(slotId, next.id);
@@ -265,33 +323,41 @@ export function FinaleChapter({
             Ёлка желаний и письмо
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
-            Выбери игрушку справа и нажми на любой свободный огонёк на ёлке (или перетащи её).
-            Потом можно загадать желание на 2027 год и запустить салют.
+            Выбери игрушку справа и нажми на свободный огонёк на ёлке
+            <span className="hidden sm:inline"> (или перетащи её)</span>. Нажми на занятую игрушку
+            без выбора в коробке, чтобы снять её.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadCard}
-            disabled={cardGenerating}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 disabled:opacity-60 whitespace-nowrap"
-          >
-            <Download aria-hidden="true" className="h-4 w-4" />
-            {cardGenerating
-              ? 'Собираю...'
-              : cardSaved
-                ? 'Открытка скачана'
-                : 'Сохранить открытку'}
-          </button>
-          <button
-            type="button"
-            onClick={onFireworks}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
-          >
-            <Sparkles aria-hidden="true" className="h-4 w-4" />
-            Запустить салют
-          </button>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadCard}
+              disabled={cardGenerating}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 disabled:opacity-60 whitespace-nowrap"
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              {cardGenerating
+                ? 'Собираю...'
+                : cardSaved
+                  ? 'Открытка скачана'
+                  : 'Сохранить открытку'}
+            </button>
+            <button
+              type="button"
+              onClick={onFireworks}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+            >
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+              Запустить салют
+            </button>
+          </div>
+          {cardError && (
+            <p role="alert" className="text-xs text-[#e08b97]">
+              {cardError}
+            </p>
+          )}
         </div>
       </div>
 
@@ -394,7 +460,9 @@ export function FinaleChapter({
                     tabIndex={0}
                     aria-label={
                       placedOrn
-                        ? `Слот занят игрушкой ${placedOrn.label}`
+                        ? selectedOrnamentId
+                          ? `Заменить игрушку ${placedOrn.label}`
+                          : `Снять игрушку ${placedOrn.label}`
                         : `Повесить игрушку на ветку ${slot.id}`
                     }
                     onClick={() => handleSlotClick(slot.id)}
@@ -402,7 +470,11 @@ export function FinaleChapter({
                     onDrop={(e) => {
                       e.preventDefault();
                       const ornId = e.dataTransfer.getData('text/plain');
-                      if (ornId) onPlaceOrnament(slot.id, ornId);
+                      const orn = ORNAMENTS.find((o) => o.id === ornId);
+                      if (orn && isOrnamentUnlocked(orn)) {
+                        onPlaceOrnament(slot.id, ornId);
+                        setSelectedOrnamentId(null);
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -410,7 +482,7 @@ export function FinaleChapter({
                         handleSlotClick(slot.id);
                       }
                     }}
-                    className="cursor-pointer focus:outline-none"
+                    className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d9b675]"
                   >
                     {placedOrn ? (
                       <OrnamentSvg ornament={placedOrn} size={slot.isTop ? 40 : 36} />
@@ -460,28 +532,51 @@ export function FinaleChapter({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-2xl font-semibold text-[#ece8f2]">Коробка с игрушками</h2>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleAutoDecorate}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#d9b675]/35 px-2.5 text-xs font-medium text-[#d9b675] hover:bg-[#d9b675]/10"
-                >
-                  <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
-                  Нарядить
-                </button>
+                {confirmAuto ? (
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-[#d9b675]/45 bg-[#191529] px-2.5 py-1 text-[11px]">
+                    <span className="text-[#c6c0d8]">Заменить?</span>
+                    <button
+                      type="button"
+                      onClick={runAutoDecorate}
+                      className="font-semibold text-[#d9b675] hover:underline"
+                    >
+                      Да
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAuto(false)}
+                      className="text-[#9e98b4] hover:text-[#ece8f2]"
+                    >
+                      Нет
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleAutoDecorateClick}
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#d9b675]/35 px-2.5 text-xs font-medium text-[#d9b675] hover:bg-[#d9b675]/10"
+                  >
+                    <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
+                    Нарядить
+                  </button>
+                )}
                 {placedCount > 0 && (
                   <button
                     type="button"
-                    onClick={onClearTree}
+                    onClick={() => {
+                      setConfirmAuto(false);
+                      onClearTree();
+                    }}
                     className="inline-flex min-h-[32px] items-center gap-1 text-xs text-[#9e98b4] hover:text-[#ece8f2]"
                   >
                     <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                    Снять
+                    Снять все
                   </button>
                 )}
               </div>
             </div>
             <p className="mt-1 text-xs text-[#a8a2bc]">
-              Нажми на игрушку, потом на кружок на ёлке.
+              Нажми на игрушку, потом на кружок на ёлке. Повторный клик по игрушке на ёлке снимет её.
             </p>
 
             <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -517,8 +612,8 @@ export function FinaleChapter({
                       <OrnamentSvg ornament={orn} size={34} />
                     </svg>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[#ece8f2]">{orn.label}</p>
-                      <p className="truncate text-[11px] text-[#9e98b4]">
+                      <p className="text-xs font-semibold leading-snug text-[#ece8f2]">{orn.label}</p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-[#9e98b4]">
                         {!unlocked ? 'Нужен ключ' : placed ? 'На ёлке' : orn.caption}
                       </p>
                     </div>
@@ -545,13 +640,18 @@ export function FinaleChapter({
               placeholder="Например, меньше поездок и больше вечеров в одном городе..."
               className="mt-3 w-full resize-none rounded-xl border border-white/15 bg-[#120f1e] p-3 text-sm text-[#ece8f2] placeholder-[#6c6782] focus:border-[#d9b675]/60 focus:outline-none"
             />
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <button
-                type="submit"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
-              >
-                Повесить желание
-              </button>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+                >
+                  Повесить желание
+                </button>
+                <span className="font-mono text-[11px] text-[#847e9a] tabular-nums">
+                  {draftWish.length}/140
+                </span>
+              </div>
               {wishSavedNotice && (
                 <span className="text-xs text-[#d9b675]">Сохранено и запущен салют</span>
               )}
@@ -599,7 +699,7 @@ export function FinaleChapter({
                 </p>
                 <button
                   type="button"
-                  onClick={handleAutoDecorate}
+                  onClick={runAutoDecorate}
                   className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
                 >
                   <Wand2 aria-hidden="true" className="h-4 w-4" />
@@ -610,6 +710,46 @@ export function FinaleChapter({
           </div>
         )}
       </article>
+
+      {cardPreviewUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Предпросмотр открытки"
+          onClick={() => setCardPreviewUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="surface-elevated relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setCardPreviewUrl(null)}
+              aria-label="Закрыть предпросмотр"
+              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#120f1e]/90 text-[#ece8f2]"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+            <p className="mb-3 pr-10 text-xs leading-relaxed text-[#c6c0d8]">
+              Если открытка не скачалась сама, зажми картинку пальцем и выбери «Сохранить фото».
+            </p>
+            <img
+              src={cardPreviewUrl}
+              alt="Новогодняя открытка с твоей ёлкой и желанием"
+              className="mx-auto w-full rounded-xl border border-[#d9b675]/35"
+            />
+            <a
+              href={cardPreviewUrl}
+              download="arkhiv-ems-otkrytka-2027.png"
+              className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              Скачать PNG
+            </a>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

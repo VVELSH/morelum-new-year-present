@@ -3,6 +3,7 @@ import {ArrowRight, Check, RotateCcw} from 'lucide-react';
 import {
   type RouteTileState,
   createInitialRouteBoard,
+  createRouteBoard,
   evaluateRouteBoard,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
@@ -22,6 +23,19 @@ function TileTrack({
 }) {
   const trackColor = connected ? '#d9b675' : '#6f6987';
   const railAccent = connected ? '#f2dfba' : '#8d87a4';
+
+  if (tile.shape === 'empty') {
+    return (
+      <svg viewBox="0 0 100 100" className="h-full w-full opacity-35" aria-hidden="true">
+        <polygon points="36,34 22,60 50,60" fill="#2c4444" />
+        <polygon points="36,48 18,74 54,74" fill="#223636" />
+        <polygon points="66,42 54,64 78,64" fill="#2c4444" />
+        <polygon points="66,54 50,76 82,76" fill="#223636" />
+        <circle cx="24" cy="24" r="2.2" fill="#d9e2f5" />
+        <circle cx="76" cy="28" r="1.8" fill="#d9e2f5" />
+      </svg>
+    );
+  }
 
   if (tile.shape === 'stone') {
     return (
@@ -111,7 +125,7 @@ export function RoutePuzzleChapter({
 
   const resetBoard = () => {
     notifiedSolvedRef.current = false;
-    setBoard(createInitialRouteBoard());
+    setBoard(createRouteBoard(true));
     setTaps(0);
     setJustSolved(false);
     setReplaying(true);
@@ -166,11 +180,14 @@ export function RoutePuzzleChapter({
             const isConnected = connectedSet.has(tile.id);
             const isFixed = Boolean(tile.fixed);
             const isStone = tile.shape === 'stone';
+            const isEmpty = tile.shape === 'empty';
             const label = isStone
               ? 'Камень на дороге, не поворачивается'
-              : tile.cityLabel
-                ? `${tile.cityLabel} (закреплено)`
-                : `Плитка пути ${tile.col + 1}-${tile.row + 1}, нажми чтобы повернуть`;
+              : isEmpty
+                ? 'Заснеженное поле'
+                : tile.cityLabel
+                  ? `${tile.cityLabel} (закреплено)`
+                  : `Плитка пути ${tile.col + 1}-${tile.row + 1}, нажми чтобы повернуть`;
 
             return (
               <button
@@ -181,7 +198,7 @@ export function RoutePuzzleChapter({
                 aria-label={label}
                 onClick={() => handleRotate(tile.id)}
                 className={`relative aspect-square overflow-hidden rounded-xl border transition-colors ${
-                  isStone
+                  isStone || isEmpty
                     ? 'cursor-default border-white/8 bg-[#121422]'
                     : tile.cityLabel
                       ? isConnected

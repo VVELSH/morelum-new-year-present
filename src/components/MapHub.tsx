@@ -1,5 +1,5 @@
-import {useEffect, useState} from 'react';
-import {Check, ArrowRight, Sparkles} from 'lucide-react';
+import {useEffect, useMemo, useState} from 'react';
+import {Check, ArrowRight, Sparkles, RotateCcw} from 'lucide-react';
 import {ARRIVAL_ISO_TOMSK, ROUTE_STOPS} from '../data/questContent';
 import {
   type ChapterId,
@@ -8,6 +8,11 @@ import {
   getRussianPlural,
   pad2,
 } from '../utils/questLogic';
+
+function isInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Telegram|FBAN|FBAV|Instagram|Line\/|VKClient|VkApp/i.test(navigator.userAgent);
+}
 
 interface MapHubProps {
   keyStatus: KeyStatus;
@@ -19,6 +24,7 @@ interface MapHubProps {
   memoryBestMoves: number;
   sortBestScore: number;
   onNavigate: (chapter: ChapterId) => void;
+  onResetProgress: () => void;
 }
 
 export function MapHub({
@@ -31,9 +37,12 @@ export function MapHub({
   memoryBestMoves,
   sortBestScore,
   onNavigate,
+  onResetProgress,
 }: MapHubProps) {
   const [selectedCity, setSelectedCity] = useState<string>('novosibirsk');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [showWebViewTip, setShowWebViewTip] = useState(() => isInAppBrowser());
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -41,7 +50,19 @@ export function MapHub({
   }, []);
 
   const countdown = getCountdownParts(ARRIVAL_ISO_TOMSK, nowMs);
-  const activeStop = ROUTE_STOPS.find((s) => s.id === selectedCity) ?? ROUTE_STOPS[1];
+  const stops = useMemo(
+    () =>
+      ROUTE_STOPS.map((stop) =>
+        stop.id === 'tomsk' && countdown.arrived
+          ? {
+              ...stop,
+              detail: 'Четвёртая встреча состоялась. Новый год встречаем здесь, вместе.',
+            }
+          : stop,
+      ),
+    [countdown.arrived],
+  );
+  const activeStop = stops.find((s) => s.id === selectedCity) ?? stops[1];
 
   const chapters: Array<{
     id: ChapterId;
@@ -94,7 +115,10 @@ export function MapHub({
       id: 'memory',
       index: '05',
       title: 'Мемори · Архив',
-      meta: memoryBestMoves > 0 ? `Рекорд: ${memoryBestMoves} ход.` : '8 пар',
+      meta:
+        memoryBestMoves > 0
+          ? `Рекорд: ${memoryBestMoves} ${getRussianPlural(memoryBestMoves, 'ход', 'хода', 'ходов')}`
+          : '8 пар',
       reward: 'Ключ: Колокольчик',
       done: keyStatus.memory,
       summary: 'Найди пары символов года: EMS, HAD, Дискорд, НСК, щенок, котёнок и билет.',
@@ -121,6 +145,22 @@ export function MapHub({
 
   return (
     <div className="space-y-12 pb-16 animate-fade-up">
+      {showWebViewTip && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d9b675]/35 bg-[#1b162c]/95 px-4 py-3 text-xs leading-relaxed text-[#dfd9ec]">
+          <span>
+            Если открыла ссылку внутри мессенджера, лучше нажми «Открыть в браузере»: так точно
+            сохранятся прогресс, купоны и скачается открытка.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowWebViewTip(false)}
+            className="shrink-0 font-medium text-[#d9b675] hover:underline"
+          >
+            Понятно
+          </button>
+        </div>
+      )}
+
       {/* Hero banner */}
       <section className="surface-card relative overflow-hidden rounded-2xl">
         <div
@@ -176,28 +216,32 @@ export function MapHub({
               ) : (
                 <div
                   className="mt-4 grid grid-cols-4 gap-2 text-center"
-                  aria-label={`До встречи осталось ${countdown.days} дней ${countdown.hours} часов ${countdown.minutes} минут ${countdown.seconds} секунд`}
+                  aria-label={`До встречи осталось ${countdown.days} ${getRussianPlural(countdown.days, 'день', 'дня', 'дней')} ${countdown.hours} ${getRussianPlural(countdown.hours, 'час', 'часа', 'часов')} ${countdown.minutes} ${getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут')} ${countdown.seconds} ${getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд')}`}
                 >
                   {[
                     {
+                      key: 'days',
                       val: String(countdown.days),
                       unit: getRussianPlural(countdown.days, 'день', 'дня', 'дней'),
                     },
                     {
+                      key: 'hours',
                       val: pad2(countdown.hours),
                       unit: getRussianPlural(countdown.hours, 'час', 'часа', 'часов'),
                     },
                     {
+                      key: 'minutes',
                       val: pad2(countdown.minutes),
                       unit: getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут'),
                     },
                     {
+                      key: 'seconds',
                       val: pad2(countdown.seconds),
                       unit: getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд'),
                     },
                   ].map((item) => (
                     <div
-                      key={item.unit}
+                      key={item.key}
                       className="rounded-lg border border-white/10 bg-[#19162a] px-2 py-3"
                     >
                       <div className="font-mono text-2xl font-medium text-[#ece8f2] tabular-nums sm:text-3xl">
@@ -209,7 +253,9 @@ export function MapHub({
                 </div>
               )}
               <p className="mt-4 text-xs text-[#9e98b4]">
-                Три встречи уже были: Новосибирск, Томск, Барнаул. Четвёртая будет новогодней.
+                {countdown.arrived
+                  ? 'Три встречи были в Новосибирске, Томске и Барнауле. Четвёртая уже состоялась.'
+                  : 'Три встречи уже были: Новосибирск, Томск, Барнаул. Четвёртая будет новогодней.'}
               </p>
             </div>
           </div>
@@ -278,7 +324,7 @@ export function MapHub({
                 opacity="0.9"
               />
 
-              {ROUTE_STOPS.map((stop) => {
+              {stops.map((stop) => {
                 const isSelected = stop.id === activeStop.id;
                 return (
                   <g
@@ -294,7 +340,7 @@ export function MapHub({
                         setSelectedCity(stop.id);
                       }
                     }}
-                    className="cursor-pointer focus:outline-none"
+                    className="cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d9b675]"
                   >
                     <circle
                       r={isSelected ? 18 : 13}
@@ -335,8 +381,8 @@ export function MapHub({
           </div>
 
           <div className="space-y-4 lg:col-span-4">
-            <div className="flex gap-2">
-              {ROUTE_STOPS.map((stop) => (
+            <div className="flex flex-wrap gap-2">
+              {stops.map((stop) => (
                 <button
                   key={stop.id}
                   type="button"
@@ -431,6 +477,37 @@ export function MapHub({
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </span>
           </button>
+        </div>
+
+        <div className="mt-8 flex justify-end">
+          {confirmReset ? (
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-[#161326] px-3.5 py-2 text-xs text-[#c6c0d8]">
+              <span>Сбросить весь прогресс и закрыть архив?</span>
+              <button
+                type="button"
+                onClick={onResetProgress}
+                className="font-semibold text-[#e08b97] hover:underline"
+              >
+                Да, сбросить
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="text-[#a8a2bc] hover:text-[#ece8f2]"
+              >
+                Отмена
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex min-h-[34px] items-center gap-1.5 text-xs text-[#847e9a] transition-colors hover:text-[#c6c0d8]"
+            >
+              <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+              Начать квест заново
+            </button>
+          )}
         </div>
       </section>
     </div>

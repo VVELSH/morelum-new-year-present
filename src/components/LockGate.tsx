@@ -1,7 +1,7 @@
 import {type FormEvent, useState} from 'react';
 import {Lock, HelpCircle, ArrowRight, Volume2, VolumeX} from 'lucide-react';
 import {ASSETS} from '../data/questContent';
-import {isPasswordValid} from '../utils/questLogic';
+import {formatPasswordInput, isPasswordValid} from '../utils/questLogic';
 
 interface LockGateProps {
   soundOn: boolean;
@@ -23,7 +23,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
       return;
     }
 
-    setError('Дата не совпала. Попробуй формат вроде 01.09.2026 или просто «1 сентября».');
+    setError('Дата не совпала. Попробуй формат ДД.ММ.ГГГГ или введи словами.');
     setShaking(false);
     window.requestAnimationFrame(() => setShaking(true));
   };
@@ -81,11 +81,12 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
               <input
                 id="quest-password"
                 type="text"
+                inputMode="text"
                 autoComplete="off"
-                placeholder="01.09.2026"
+                placeholder="ДД.ММ.ГГГГ"
                 value={value}
                 onChange={(e) => {
-                  setValue(e.target.value);
+                  setValue(formatPasswordInput(e.target.value));
                   if (error) setError(null);
                 }}
                 className="w-full rounded-xl border border-white/15 bg-[#120f1e] py-3 pl-10 pr-4 font-mono text-sm text-[#ece8f2] placeholder-[#6c6782] transition-colors focus:border-[#d9b675]/60 focus:outline-none"

@@ -55,6 +55,20 @@ export const DEFAULT_PROGRESS: QuestProgress = {
 };
 
 /**
+ * Auto-formats numeric date input into DD.MM.YYYY while keeping letter-based
+ * inputs (e.g. "1 сентября") untouched.
+ */
+export function formatPasswordInput(raw: string): string {
+  if (/[а-яёa-z]/i.test(raw)) {
+    return raw.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+  }
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+}
+
+/**
  * Validates the anniversary date password: 1 сентября 2026 года.
  * Forgives common Russian and numeric variations.
  */
@@ -301,7 +315,7 @@ export function buildMemoryDeck(
 
 // Directions: 0 = N, 1 = E, 2 = S, 3 = W
 export type RouteDir = 0 | 1 | 2 | 3;
-export type RouteTileShape = 'straight' | 'corner' | 'stub' | 'stone';
+export type RouteTileShape = 'straight' | 'corner' | 'stub' | 'stone' | 'empty';
 
 export interface RouteTileState {
   id: string;
@@ -311,7 +325,7 @@ export interface RouteTileState {
   rotation: number; // 0..3 quarter-turns clockwise
   fixed?: boolean;
   cityLabel?: string;
-  role?: 'start' | 'checkpoint' | 'goal' | 'stone';
+  role?: 'start' | 'checkpoint' | 'goal' | 'stone' | 'scenery';
 }
 
 export const ROUTE_COLS = 4;
@@ -322,6 +336,7 @@ const BASE_DIRS: Record<RouteTileShape, RouteDir[]> = {
   corner: [0, 1], // N-E at rot 0; E-S at rot 1; S-W at rot 2; W-N at rot 3
   stub: [0], // N at rot 0
   stone: [],
+  empty: [],
 };
 
 const DIR_DELTA: Record<RouteDir, {dc: number; dr: number; opposite: RouteDir}> = {
@@ -336,11 +351,22 @@ export function getConnectedDirs(shape: RouteTileShape, rotation: number): Route
   return BASE_DIRS[shape].map((d) => ((d + rot) % 4) as RouteDir);
 }
 
-export function createInitialRouteBoard(): RouteTileState[] {
+const SOLVED_ROTATIONS: Record<string, number> = {
+  '0-0': 1,
+  '1-0': 1,
+  '3-0': 2,
+  '0-1': 0,
+  '3-1': 0,
+};
+
+export function createRouteBoard(
+  shuffle: boolean = false,
+  randomFn: () => number = Math.random,
+): RouteTileState[] {
   // Valid winding path avoids the two stone tiles in row 1:
   // (0,2) Barnaul [N] -> (0,1) [N-S] -> (0,0) [E-S] -> (1,0) [E-W]
   // -> (2,0) Novosibirsk [W-E] -> (3,0) [W-S] -> (3,1) [N-S] -> (3,2) Tomsk [N]
-  return [
+  const base: RouteTileState[] = [
     {id: '0-0', col: 0, row: 0, shape: 'corner', rotation: 3}, // solved: 1 (E-S)
     {id: '1-0', col: 1, row: 0, shape: 'straight', rotation: 0}, // solved: 1 (E-W)
     {id: '2-0', col: 2, row: 0, shape: 'straight', rotation: 1, fixed: true, cityLabel: 'Новосибирск', role: 'checkpoint'},
@@ -352,10 +378,35 @@ export function createInitialRouteBoard(): RouteTileState[] {
     {id: '3-1', col: 3, row: 1, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
 
     {id: '0-2', col: 0, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Барнаул', role: 'start'},
-    {id: '1-2', col: 1, row: 2, shape: 'corner', rotation: 0}, // optional scenery track
-    {id: '2-2', col: 2, row: 2, shape: 'straight', rotation: 1}, // optional scenery track
+    {id: '1-2', col: 1, row: 2, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '2-2', col: 2, row: 2, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
     {id: '3-2', col: 3, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Томск', role: 'goal'},
   ];
+
+  if (!shuffle) return base;
+
+  let board = base.map((tile) => {
+    if (tile.fixed) return tile;
+    const step = tile.shape === 'straight' ? 1 + Math.floor(randomFn() * 2) : Math.floor(randomFn() * 4);
+    return {...tile, rotation: (tile.rotation + step) % 4};
+  });
+
+  // Ensure shuffled board never starts already solved
+  if (evaluateRouteBoard(board).solved) {
+    board = board.map((tile) => {
+      if (tile.id === '0-0') {
+        const solvedRot = SOLVED_ROTATIONS['0-0'];
+        return {...tile, rotation: (solvedRot + 2) % 4};
+      }
+      return tile;
+    });
+  }
+
+  return board;
+}
+
+export function createInitialRouteBoard(): RouteTileState[] {
+  return createRouteBoard(false);
 }
 
 export interface RouteEvalResult {
@@ -391,7 +442,7 @@ export function evaluateRouteBoard(board: RouteTileState[]): RouteEvalResult {
     for (const d of dirs) {
       const {dc, dr, opposite} = DIR_DELTA[d];
       const next = byPos.get(`${cur.col + dc}-${cur.row + dr}`);
-      if (!next || visited.has(next.id) || next.shape === 'stone') continue;
+      if (!next || visited.has(next.id) || next.shape === 'stone' || next.shape === 'empty') continue;
       const nextDirs = getConnectedDirs(next.shape, next.rotation);
       if (nextDirs.includes(opposite)) {
         visited.add(next.id);
@@ -479,25 +530,56 @@ export function computeKeyStatus(
   return {envelopes, arcade, scratch, wheel, memory, route, sort, count, total, allCollected: count === total};
 }
 
-export function sanitizeProgress(raw: unknown): QuestProgress {
+export interface ProgressAllowlists {
+  envelopeIds?: ReadonlyArray<string>;
+  scratchIds?: ReadonlyArray<string>;
+  certificateIds?: ReadonlyArray<string>;
+  ornamentIds?: ReadonlyArray<string>;
+  slotIds?: ReadonlyArray<string>;
+}
+
+function sanitizeIdList(value: unknown, allowlist?: ReadonlyArray<string>): string[] {
+  if (!Array.isArray(value)) return [];
+  const allowed = allowlist ? new Set(allowlist) : null;
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    if (allowed && !allowed.has(item)) continue;
+    if (seen.has(item)) continue;
+    seen.add(item);
+    result.push(item);
+  }
+  return result;
+}
+
+export function sanitizeProgress(raw: unknown, allowlists?: ProgressAllowlists): QuestProgress {
   if (!raw || typeof raw !== 'object') return {...DEFAULT_PROGRESS};
   const obj = raw as Partial<QuestProgress>;
+  const allowedOrnaments = allowlists?.ornamentIds ? new Set(allowlists.ornamentIds) : null;
+  const allowedSlots = allowlists?.slotIds ? new Set(allowlists.slotIds) : null;
+
+  const placedOrnaments: Record<string, string> = {};
+  if (obj.placedOrnaments && typeof obj.placedOrnaments === 'object' && !Array.isArray(obj.placedOrnaments)) {
+    const usedOrnaments = new Set<string>();
+    for (const [slotId, ornId] of Object.entries(obj.placedOrnaments)) {
+      if (typeof slotId !== 'string' || typeof ornId !== 'string') continue;
+      if (allowedSlots && !allowedSlots.has(slotId)) continue;
+      if (allowedOrnaments && !allowedOrnaments.has(ornId)) continue;
+      if (usedOrnaments.has(ornId)) continue;
+      usedOrnaments.add(ornId);
+      placedOrnaments[slotId] = ornId;
+    }
+  }
+
   return {
     unlocked: Boolean(obj.unlocked),
-    openedEnvelopes: Array.isArray(obj.openedEnvelopes)
-      ? obj.openedEnvelopes.filter((x): x is string => typeof x === 'string')
-      : [],
+    openedEnvelopes: sanitizeIdList(obj.openedEnvelopes, allowlists?.envelopeIds),
     bestScore: typeof obj.bestScore === 'number' && Number.isFinite(obj.bestScore) ? Math.max(0, obj.bestScore) : 0,
     arcadeWon: Boolean(obj.arcadeWon),
-    scratchedCards: Array.isArray(obj.scratchedCards)
-      ? obj.scratchedCards.filter((x): x is string => typeof x === 'string')
-      : [],
-    wonCertificates: Array.isArray(obj.wonCertificates)
-      ? obj.wonCertificates.filter((x): x is string => typeof x === 'string')
-      : [],
-    usedCertificates: Array.isArray(obj.usedCertificates)
-      ? obj.usedCertificates.filter((x): x is string => typeof x === 'string')
-      : [],
+    scratchedCards: sanitizeIdList(obj.scratchedCards, allowlists?.scratchIds),
+    wonCertificates: sanitizeIdList(obj.wonCertificates, allowlists?.certificateIds),
+    usedCertificates: sanitizeIdList(obj.usedCertificates, allowlists?.certificateIds),
     spinsUsed: typeof obj.spinsUsed === 'number' && Number.isFinite(obj.spinsUsed) ? Math.max(0, Math.floor(obj.spinsUsed)) : 0,
     memoryWon: Boolean(obj.memoryWon),
     memoryBestMoves:
@@ -510,14 +592,7 @@ export function sanitizeProgress(raw: unknown): QuestProgress {
       typeof obj.sortBestScore === 'number' && Number.isFinite(obj.sortBestScore)
         ? Math.max(0, Math.floor(obj.sortBestScore))
         : 0,
-    placedOrnaments:
-      obj.placedOrnaments && typeof obj.placedOrnaments === 'object' && !Array.isArray(obj.placedOrnaments)
-        ? Object.fromEntries(
-            Object.entries(obj.placedOrnaments).filter(
-              (entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string',
-            ),
-          )
-        : {},
+    placedOrnaments,
     wishText: typeof obj.wishText === 'string' ? obj.wishText.slice(0, 140) : '',
     soundOn: typeof obj.soundOn === 'boolean' ? obj.soundOn : true,
   };

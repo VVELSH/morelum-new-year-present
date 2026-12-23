@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, Heart, RotateCcw, Play} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Heart, RotateCcw, Play, Pause} from 'lucide-react';
 import {ASSETS} from '../data/questContent';
 import {
   ARCADE_ITEM_SPECS,
@@ -12,7 +12,7 @@ import {
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
 
-type GameState = 'TITLE_MENU' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
+type GameState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'VICTORY' | 'GAME_OVER';
 
 interface FallingItem {
   id: number;
@@ -128,9 +128,21 @@ export function ArcadeChapter({
     setScore(0);
     setLives(ARCADE_MAX_LIVES);
     setAllergyFlash(false);
-    setNotice('Смена началась. Цель: 25 очков.');
+    setNotice(`Смена началась. Цель: ${ARCADE_TARGET_SCORE} очков.`);
     gameStateRef.current = 'PLAYING';
     setGameState('PLAYING');
+  }, []);
+
+  const togglePause = useCallback(() => {
+    keysRef.current.left = false;
+    keysRef.current.right = false;
+    if (gameStateRef.current === 'PLAYING') {
+      gameStateRef.current = 'PAUSED';
+      setGameState('PAUSED');
+    } else if (gameStateRef.current === 'PAUSED') {
+      gameStateRef.current = 'PLAYING';
+      setGameState('PLAYING');
+    }
   }, []);
 
   const drawItem = useCallback((ctx: CanvasRenderingContext2D, item: FallingItem) => {
@@ -356,7 +368,17 @@ export function ArcadeChapter({
         if (spawnAccumRef.current <= 0) {
           const kind = pickRandomKind();
           const spec = ARCADE_ITEM_SPECS[kind];
-          const x = spec.radius + 16 + Math.random() * (LOGICAL_W - (spec.radius + 16) * 2);
+          const minX = spec.radius + 16;
+          const maxX = LOGICAL_W - minX;
+          let x = minX + Math.random() * (maxX - minX);
+          for (let attempt = 0; attempt < 8; attempt += 1) {
+            const candidate = minX + Math.random() * (maxX - minX);
+            const tooClose = itemsRef.current.some(
+              (other) => other.y < 110 && Math.abs(other.x - candidate) < 76,
+            );
+            x = candidate;
+            if (!tooClose) break;
+          }
           const vy = spec.speedMin + Math.random() * (spec.speedMax - spec.speedMin);
           itemsRef.current.push({
             id: nextIdRef.current++,
@@ -497,11 +519,27 @@ export function ArcadeChapter({
         keysRef.current.right = false;
       }
     };
+    const resetKeysAndPauseIfHidden = () => {
+      keysRef.current.left = false;
+      keysRef.current.right = false;
+      if (document.hidden && gameStateRef.current === 'PLAYING') {
+        gameStateRef.current = 'PAUSED';
+        setGameState('PAUSED');
+      }
+    };
+    const onBlur = () => {
+      keysRef.current.left = false;
+      keysRef.current.right = false;
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', resetKeysAndPauseIfHidden);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', resetKeysAndPauseIfHidden);
     };
   }, []);
 
@@ -563,7 +601,28 @@ export function ArcadeChapter({
               ))}
             </div>
           </div>
-          <p className="text-xs text-[#b5afc8]">{notice}</p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-[#b5afc8]">{notice}</p>
+            {(gameState === 'PLAYING' || gameState === 'PAUSED') && (
+              <button
+                type="button"
+                onClick={togglePause}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-white/15 px-2.5 text-xs font-medium text-[#ece8f2] transition-colors hover:border-[#d9b675]/50"
+              >
+                {gameState === 'PAUSED' ? (
+                  <>
+                    <Play aria-hidden="true" className="h-3.5 w-3.5 text-[#d9b675]" />
+                    Дальше
+                  </>
+                ) : (
+                  <>
+                    <Pause aria-hidden="true" className="h-3.5 w-3.5 text-[#d9b675]" />
+                    Пауза
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Canvas arena */}
@@ -584,11 +643,32 @@ export function ArcadeChapter({
             }}
             onPointerDown={(e) => {
               if (gameState === 'PLAYING') {
+                e.currentTarget.setPointerCapture(e.pointerId);
                 updatePaddleFromClientX(e.clientX);
+              }
+            }}
+            onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
               }
             }}
             className="block h-auto w-full touch-none select-none"
           />
+
+          {gameState === 'PAUSED' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e1320]/82 p-6 text-center">
+              <h2 className="text-3xl font-semibold text-[#ece8f2]">Пауза</h2>
+              <p className="mt-2 text-xs text-[#c6c0d8]">Игра ждёт, когда ты вернёшься.</p>
+              <button
+                type="button"
+                onClick={togglePause}
+                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-6 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+              >
+                <Play aria-hidden="true" className="h-4 w-4" />
+                Продолжить
+              </button>
+            </div>
+          )}
 
           {gameState === 'TITLE_MENU' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e1320]/82 p-6 text-center">

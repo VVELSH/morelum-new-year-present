@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Check, MailOpen, Mail, X, ArrowRight} from 'lucide-react';
-import {ENVELOPES, type EnvelopeItem} from '../data/questContent';
+import {ARRIVAL_ISO_TOMSK, ENVELOPES, type EnvelopeItem} from '../data/questContent';
+import {getCountdownParts} from '../utils/questLogic';
 
 interface EnvelopesChapterProps {
   openedIds: string[];
@@ -17,6 +18,21 @@ export function EnvelopesChapter({
   const dialogRef = useRef<HTMLElement | null>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
+  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
+
+  const getDisplayEnvelope = (env: EnvelopeItem): EnvelopeItem => {
+    if (env.id !== 'env-3' || !arrivalPassed) return env;
+    return {
+      ...env,
+      body: env.body.map((p) =>
+        p.replace(
+          'четвёртая случится 30 декабря в 06:50 утра.',
+          'четвёртая встреча в Томске уже наступила.',
+        ),
+      ),
+      footnote: 'Утро 30-го мы уже встретили вместе.',
+    };
+  };
 
   const closeModal = () => {
     setActiveEnvelope(null);
@@ -27,16 +43,44 @@ export function EnvelopesChapter({
 
   useEffect(() => {
     if (!activeEnvelope) return;
-    if (dialogRef.current) {
-      dialogRef.current.scrollTop = 0;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const dialogEl = dialogRef.current;
+    if (dialogEl) {
+      dialogEl.scrollTop = 0;
+      const firstFocusable = dialogEl.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      firstFocusable?.focus();
     }
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeModal();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [activeEnvelope]);
 
   const handleSelect = (item: EnvelopeItem, trigger?: HTMLButtonElement | null) => {
@@ -172,17 +216,24 @@ export function EnvelopesChapter({
 
             <div className="my-5 h-px bg-white/10" />
 
-            <div className="space-y-4 text-[15px] leading-[1.7] text-[#dcd6ea]">
-              {activeEnvelope.body.map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
-            </div>
+            {(() => {
+              const displayed = getDisplayEnvelope(activeEnvelope);
+              return (
+                <>
+                  <div className="space-y-4 text-[15px] leading-[1.7] text-[#dcd6ea]">
+                    {displayed.body.map((paragraph, i) => (
+                      <p key={i}>{paragraph}</p>
+                    ))}
+                  </div>
 
-            {activeEnvelope.footnote && (
-              <p className="mt-6 border-t border-white/10 pt-4 font-mono text-xs text-[#9e98b4]">
-                {activeEnvelope.footnote}
-              </p>
-            )}
+                  {displayed.footnote && (
+                    <p className="mt-6 border-t border-white/10 pt-4 font-mono text-xs text-[#9e98b4]">
+                      {displayed.footnote}
+                    </p>
+                  )}
+                </>
+              );
+            })()}
 
             <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
               <button
@@ -239,6 +290,19 @@ export function EnvelopesChapter({
               })()}
             </div>
           </article>
+        </div>
+      )}
+
+      {allDone && (
+        <div className="flex justify-center pt-2 sm:justify-end">
+          <button
+            type="button"
+            onClick={onNextChapter}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+          >
+            Дальше: аркада
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </button>
         </div>
       )}
     </section>

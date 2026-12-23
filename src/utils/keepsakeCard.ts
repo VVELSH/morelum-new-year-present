@@ -208,7 +208,7 @@ function drawOrnamentBadge(
   ctx.restore();
 }
 
-export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<void> {
+export async function renderKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl: string; blob: Blob | null}> {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     try {
       await Promise.race([
@@ -226,12 +226,37 @@ export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<void> 
   ]);
 
   const W = 1080;
-  const H = 1420;
+
+  // Measure wrapped wish and certificate lines first so nothing is truncated
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d');
+  const wishBody = input.wishText.trim()
+    ? `«${input.wishText.trim()}»`
+    : 'Чтобы поездок на два города стало меньше, а встреч больше.';
+  const wonCerts = CERTIFICATES.filter((c) => input.wonCertificateIds.includes(c.id));
+  const certSummary = wonCerts.map((c) => c.shortTitle).join(' · ');
+
+  let wishLines: string[] = [wishBody];
+  let certLines: string[] = certSummary ? [certSummary] : [];
+  if (mctx) {
+    mctx.font = 'italic 500 32px "Cormorant Garamond", Georgia, serif';
+    wishLines = wrapText(mctx, wishBody, W - 300);
+    mctx.font = '400 19px "Manrope", system-ui, sans-serif';
+    certLines = certSummary ? wrapText(mctx, certSummary, W - 200) : [];
+  }
+
+  const wishBoxHeight = Math.max(174, 88 + wishLines.length * 38 + 32);
+  const certBlockHeight = certLines.length > 0 ? certLines.length * 28 + 20 : 0;
+  const wishTop = 900;
+  const statsY = wishTop + wishBoxHeight + 58;
+  const sigY = statsY + 46 + certBlockHeight + 86;
+  const H = Math.max(1420, sigY + 120);
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
 
   // Background gradient
   const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -343,13 +368,12 @@ export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<void> 
     }
   }
 
-  // Wish block
-  const wishTop = 900;
+  // Wish block (auto-sized)
   ctx.fillStyle = 'rgba(34, 28, 53, 0.85)';
   ctx.strokeStyle = 'rgba(217, 182, 117, 0.35)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(110, wishTop, W - 220, 174, 18);
+  ctx.roundRect(110, wishTop, W - 220, wishBoxHeight, 18);
   ctx.fill();
   ctx.stroke();
 
@@ -357,44 +381,58 @@ export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<void> 
   ctx.font = '500 18px "IBM Plex Mono", monospace';
   ctx.fillText('ЖЕЛАНИЕ НА 2027 ГОД', W / 2, wishTop + 44);
 
-  const wishBody = input.wishText.trim()
-    ? `«${input.wishText.trim()}»`
-    : 'Чтобы поездок на два города стало меньше, а встреч больше.';
   ctx.fillStyle = '#ece8f2';
   ctx.font = 'italic 500 32px "Cormorant Garamond", Georgia, serif';
-  const wishLines = wrapText(ctx, wishBody, W - 300).slice(0, 3);
   wishLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, wishTop + 92 + i * 38);
   });
 
-  // Stats & compact list of won certificates
-  const wonCerts = CERTIFICATES.filter((c) => input.wonCertificateIds.includes(c.id));
+  // Stats & full list of won certificates
   ctx.fillStyle = '#a8a2bc';
   ctx.font = '400 20px "IBM Plex Mono", monospace';
   ctx.fillText(
     `Ключи: ${input.keysCount}/${input.keysTotal}  ·  Сертификаты: ${wonCerts.length}/${CERTIFICATES.length}`,
     W / 2,
-    1132,
+    statsY,
   );
 
-  if (wonCerts.length > 0) {
+  if (certLines.length > 0) {
     ctx.fillStyle = '#c9c2da';
     ctx.font = '400 19px "Manrope", system-ui, sans-serif';
-    const summary = wonCerts.map((c) => c.shortTitle).join(' · ');
-    const certLines = wrapText(ctx, summary, W - 200).slice(0, 2);
     certLines.forEach((line, i) => {
-      ctx.fillText(line, W / 2, 1178 + i * 28);
+      ctx.fillText(line, W / 2, statsY + 46 + i * 28);
     });
   }
 
   ctx.fillStyle = '#d9b675';
   ctx.font = 'italic 500 32px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText('С любовью, твой Тоша', W / 2, 1300);
+  ctx.fillText('С любовью, твой Тоша', W / 2, sigY);
 
-  const link = document.createElement('a');
-  link.download = 'arkhiv-ems-otkrytka-2027.png';
-  link.href = canvas.toDataURL('image/png');
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((b) => resolve(b), 'image/png');
+  });
+
+  return {dataUrl, blob};
+}
+
+export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl: string; downloaded: boolean}> {
+  const {dataUrl, blob} = await renderKeepsakeCard(input);
+  const filename = 'arkhiv-ems-otkrytka-2027.png';
+
+  try {
+    const url = blob ? URL.createObjectURL(blob) : dataUrl;
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (blob) {
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+    return {dataUrl, downloaded: true};
+  } catch {
+    return {dataUrl, downloaded: false};
+  }
 }
