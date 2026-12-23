@@ -110,7 +110,7 @@ export function WheelChapter({
             onClick={onNextChapter}
             className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
           >
-            Перейти к ёлке и письму
+            Дальше: мемори
             <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </button>
         )}

@@ -74,6 +74,30 @@ function OrnamentSvg({ornament, size}: OrnamentGraphicProps) {
           fill="#2d1e15"
         />
       )}
+      {ornament.kind === 'bell' && (
+        <g>
+          <path
+            d="M-7,5 L-6,-2 C-6,-6 -3,-9 0,-9 C3,-9 6,-6 6,-2 L7,5 Z"
+            fill="#f2dfa8"
+          />
+          <circle cx="0" cy="7" r="2.2" fill="#2d1e15" />
+        </g>
+      )}
+      {ornament.kind === 'ticket' && (
+        <g>
+          <rect x="-9" y="-6" width="18" height="12" rx="2" fill="#f3e6c8" />
+          <line x1="-5" y1="-2" x2="5" y2="-2" stroke="#3d5c78" strokeWidth="1.6" />
+          <line x1="-5" y1="2" x2="3" y2="2" stroke="#a63a4b" strokeWidth="1.6" />
+        </g>
+      )}
+      {ornament.kind === 'mug' && (
+        <g>
+          <rect x="-6" y="-4" width="11" height="11" rx="2" fill="#f2ead9" />
+          <path d="M5,-2 C9,-2 9,4 5,4" fill="none" stroke="#f2ead9" strokeWidth="1.8" />
+          <line x1="-2" y1="-8" x2="-2" y2="-6" stroke="#f2ead9" strokeWidth="1.3" strokeLinecap="round" />
+          <line x1="2" y1="-9" x2="2" y2="-6" stroke="#f2ead9" strokeWidth="1.3" strokeLinecap="round" />
+        </g>
+      )}
       {ornament.kind === 'vinyl' && (
         <g>
           <circle cx="0" cy="0" r={half * 0.65} fill="none" stroke="rgba(236,232,242,0.35)" strokeWidth="1" />
@@ -144,6 +168,9 @@ export function FinaleChapter({
     {id: 'arcade', label: 'Аркада', done: keyStatus.arcade},
     {id: 'scratch', label: 'Скретч', done: keyStatus.scratch},
     {id: 'wheel', label: 'Колесо', done: keyStatus.wheel},
+    {id: 'memory', label: 'Мемори', done: keyStatus.memory},
+    {id: 'route', label: 'Дорога', done: keyStatus.route},
+    {id: 'sort', label: 'Вечер', done: keyStatus.sort},
   ];
 
   return (
@@ -151,7 +178,7 @@ export function FinaleChapter({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs text-[#d9b675]">
-            Финал · ключей собрано: {keyStatus.count}/4
+            Финал · ключей собрано: {keyStatus.count}/{keyStatus.total}
           </p>
           <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
             Ёлка желаний и письмо
@@ -212,7 +239,7 @@ export function FinaleChapter({
               viewBox="0 0 400 410"
               className="h-auto w-full max-w-[400px]"
               role="img"
-              aria-label="Интерактивная новогодняя ёлка с местами для восьми игрушек"
+              aria-label="Интерактивная новогодняя ёлка с местами для одиннадцати игрушек"
             >
               {/* Soft glow behind tree */}
               <ellipse cx="200" cy="220" rx="125" ry="150" fill="rgba(217, 182, 117, 0.08)" />
@@ -426,7 +453,7 @@ export function FinaleChapter({
           <div className="rounded-xl border border-white/10 bg-[#141122] p-6 text-center">
             <Lock aria-hidden="true" className="mx-auto h-5 w-5 text-[#d9b675]" />
             <p className="mt-3 text-sm leading-relaxed text-[#b8b2ca]">
-              Письмо откроется, когда соберёшь все четыре ключа (сейчас {keyStatus.count} из 4).
+              Письмо откроется, когда соберёшь все семь ключей (сейчас {keyStatus.count} из {keyStatus.total}).
             </p>
           </div>
         )}

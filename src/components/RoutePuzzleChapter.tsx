@@ -1,0 +1,236 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {ArrowRight, Check, RotateCcw} from 'lucide-react';
+import {
+  type RouteTileState,
+  createInitialRouteBoard,
+  evaluateRouteBoard,
+} from '../utils/questLogic';
+import {soundEngine} from '../utils/soundEngine';
+
+interface RoutePuzzleChapterProps {
+  alreadyWon: boolean;
+  onComplete: () => void;
+  onNextChapter: () => void;
+}
+
+function TileTrack({
+  tile,
+  connected,
+}: {
+  tile: RouteTileState;
+  connected: boolean;
+}) {
+  const trackColor = connected ? '#d9b675' : '#6f6987';
+  const railAccent = connected ? '#f2dfba' : '#8d87a4';
+
+  if (tile.shape === 'stone') {
+    return (
+      <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
+        <polygon
+          points="20,66 28,36 52,22 76,38 82,66 60,80 34,78"
+          fill="#35394a"
+          stroke="#646a82"
+          strokeWidth="3"
+        />
+        <polygon points="36,48 54,38 62,56 44,62" fill="#232634" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className="h-full w-full transition-transform duration-150"
+      style={{transform: `rotate(${tile.rotation * 90}deg)`}}
+      aria-hidden="true"
+    >
+      {tile.shape === 'straight' && (
+        <>
+          <line x1="50" y1="0" x2="50" y2="100" stroke={trackColor} strokeWidth="14" strokeLinecap="butt" />
+          <line x1="50" y1="0" x2="50" y2="100" stroke={railAccent} strokeWidth="2.5" strokeDasharray="8 8" />
+        </>
+      )}
+      {tile.shape === 'corner' && (
+        <>
+          <path d="M50 0 Q50 50 100 50" fill="none" stroke={trackColor} strokeWidth="14" />
+          <path d="M50 0 Q50 50 100 50" fill="none" stroke={railAccent} strokeWidth="2.5" strokeDasharray="8 8" />
+        </>
+      )}
+      {tile.shape === 'stub' && (
+        <>
+          <line x1="50" y1="0" x2="50" y2="54" stroke={trackColor} strokeWidth="14" />
+          <line x1="50" y1="0" x2="50" y2="50" stroke={railAccent} strokeWidth="2.5" strokeDasharray="7 7" />
+          <circle
+            cx="50"
+            cy="56"
+            r="16"
+            fill={tile.role === 'goal' ? '#a63a4b' : '#2f4b6e'}
+            stroke={connected ? '#d9b675' : '#ece8f2'}
+            strokeWidth="3.5"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+export function RoutePuzzleChapter({
+  alreadyWon,
+  onComplete,
+  onNextChapter,
+}: RoutePuzzleChapterProps) {
+  const [board, setBoard] = useState<RouteTileState[]>(createInitialRouteBoard);
+  const [taps, setTaps] = useState(0);
+  const [justSolved, setJustSolved] = useState(false);
+  const notifiedSolvedRef = useRef(false);
+
+  const evalResult = useMemo(() => evaluateRouteBoard(board), [board]);
+  const connectedSet = useMemo(() => new Set(evalResult.connectedIds), [evalResult.connectedIds]);
+
+  useEffect(() => {
+    if (evalResult.solved && !notifiedSolvedRef.current) {
+      notifiedSolvedRef.current = true;
+      setJustSolved(true);
+      soundEngine.playChime('success');
+      onComplete();
+    } else if (!evalResult.solved) {
+      notifiedSolvedRef.current = false;
+    }
+  }, [evalResult.solved, onComplete]);
+
+  const handleRotate = (tileId: string) => {
+    soundEngine.playChime('tick');
+    setBoard((prev) =>
+      prev.map((t) =>
+        t.id === tileId && !t.fixed ? {...t, rotation: (t.rotation + 1) % 4} : t,
+      ),
+    );
+    setTaps((n) => n + 1);
+  };
+
+  const resetBoard = () => {
+    notifiedSolvedRef.current = false;
+    setBoard(createInitialRouteBoard());
+    setTaps(0);
+    setJustSolved(false);
+  };
+
+  return (
+    <section className="space-y-8 pb-16 animate-fade-up">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-xs text-[#d9b675]">
+            Часть 06 · поворотов: {taps} · Новосибирск:{' '}
+            {evalResult.reachedCheckpoint ? 'на связи' : 'не соединён'}
+          </p>
+          <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
+            Собери дорогу
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
+            Нажимай на плитки, чтобы повернуть пути и соединить Барнаул через Новосибирск с Томском
+            в обход камней. Когда линия засветится золотом, получишь «Билет в Томск» для ёлки.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={resetBoard}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5 whitespace-nowrap"
+          >
+            <RotateCcw aria-hidden="true" className="h-4 w-4" />
+            Сначала
+          </button>
+          {(alreadyWon || evalResult.solved || justSolved) && (
+            <button
+              type="button"
+              onClick={onNextChapter}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+            >
+              Дальше: собери вечер
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="surface-card rounded-2xl p-4 sm:p-8">
+        <div
+          className="mx-auto grid max-w-xl grid-cols-4 gap-2 sm:gap-3"
+          role="grid"
+          aria-label="Поле маршрута из Барнаула через Новосибирск в Томск"
+        >
+          {board.map((tile) => {
+            const isConnected = connectedSet.has(tile.id);
+            const isFixed = Boolean(tile.fixed);
+            const isStone = tile.shape === 'stone';
+            const label = isStone
+              ? 'Камень на дороге, не поворачивается'
+              : tile.cityLabel
+                ? `${tile.cityLabel} (закреплено)`
+                : `Плитка пути ${tile.col + 1}-${tile.row + 1}, нажми чтобы повернуть`;
+
+            return (
+              <button
+                key={tile.id}
+                type="button"
+                data-testid={`route-tile-${tile.id}`}
+                disabled={isFixed}
+                aria-label={label}
+                onClick={() => handleRotate(tile.id)}
+                className={`relative aspect-square overflow-hidden rounded-xl border transition-colors ${
+                  isStone
+                    ? 'cursor-default border-white/8 bg-[#121422]'
+                    : tile.cityLabel
+                      ? isConnected
+                        ? 'cursor-default border-[#d9b675]/60 bg-[#251f38]'
+                        : 'cursor-default border-white/15 bg-[#19162a]'
+                      : isConnected
+                        ? 'border-[#d9b675]/55 bg-[#241e36] hover:border-[#d9b675]'
+                        : 'border-white/12 bg-[#141224] hover:border-[#a63a4b]/60 hover:bg-[#1c172e]'
+                }`}
+              >
+                <TileTrack tile={tile} connected={isConnected} />
+                {tile.cityLabel && (
+                  <span className="pointer-events-none absolute inset-x-1 bottom-1.5 rounded bg-[#0e1320]/85 px-1 py-0.5 text-center font-mono text-[9px] font-medium text-[#ece8f2] sm:text-[10px]">
+                    {tile.cityLabel}
+                  </span>
+                )}
+                {isStone && (
+                  <span className="pointer-events-none absolute inset-x-1 bottom-1.5 text-center font-mono text-[9px] text-[#8f95ad] sm:text-[10px]">
+                    камни
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="mt-4 text-center text-xs text-[#9e98b4]">
+          Подсказка: объезжай камни сверху через Новосибирск.
+        </p>
+
+        {(evalResult.solved || alreadyWon) && (
+          <div className="animate-fade-up mx-auto mt-6 flex max-w-xl flex-col items-start justify-between gap-3 rounded-xl border border-[#d9b675]/45 bg-[#221b36] p-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2.5">
+              <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#d9b675]" />
+              <p className="text-sm text-[#ece8f2]">
+                {evalResult.solved
+                  ? 'Маршрут собран: состав доедет до Томска к 30 декабря. «Билет в Томск» твой.'
+                  : 'Маршрут уже был собран. «Билет в Томск» ждёт на ёлке.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onNextChapter}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg bg-[#a63a4b] px-4 py-1.5 text-xs font-semibold text-[#f8f5fb] hover:bg-[#bd4659] whitespace-nowrap"
+            >
+              К вечеру
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

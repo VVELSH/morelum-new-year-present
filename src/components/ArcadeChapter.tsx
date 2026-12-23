@@ -513,7 +513,7 @@ export function ArcadeChapter({
             {bestScore > 0 ? ` · рекорд: ${bestScore}` : ''}
           </p>
           <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
-            Смена 29 декабря
+            Смена 30 декабря
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
             Лови снежинки, подарки, сердечки, котёнка и щенка. Мандарин даёт +5, но слегка румянит

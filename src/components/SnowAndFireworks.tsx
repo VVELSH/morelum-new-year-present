@@ -1,4 +1,4 @@
-import {useEffect, useRef} from 'react';
+import {type CSSProperties, useEffect, useRef} from 'react';
 import {ASSETS} from '../data/questContent';
 
 interface FireworkParticle {
@@ -17,6 +17,51 @@ interface SnowAndFireworksProps {
 }
 
 const FIREWORK_COLORS = ['#d9b675', '#c85a6a', '#b6a4d9', '#f2e4c2', '#e08d6d'];
+
+interface FlakeSpec {
+  left: string;
+  size: number;
+  opacity: number;
+  duration: string;
+  delay: string;
+  drift: string;
+  anim: 'flakeFallA' | 'flakeFallB' | 'flakeFallC';
+}
+
+const FLAKES: FlakeSpec[] = [
+  {left: '3.4%', size: 2, opacity: 0.34, duration: '19.3s', delay: '-4.2s', drift: '22px', anim: 'flakeFallA'},
+  {left: '7.1%', size: 4, opacity: 0.56, duration: '11.8s', delay: '-8.7s', drift: '36px', anim: 'flakeFallB'},
+  {left: '11.8%', size: 2.5, opacity: 0.38, duration: '16.4s', delay: '-1.9s', drift: '18px', anim: 'flakeFallC'},
+  {left: '15.3%', size: 3.5, opacity: 0.48, duration: '13.7s', delay: '-11.2s', drift: '30px', anim: 'flakeFallA'},
+  {left: '19.6%', size: 2, opacity: 0.28, duration: '22.1s', delay: '-14.6s', drift: '16px', anim: 'flakeFallB'},
+  {left: '23.2%', size: 4.5, opacity: 0.62, duration: '9.9s', delay: '-3.5s', drift: '42px', anim: 'flakeFallC'},
+  {left: '27.9%', size: 3, opacity: 0.42, duration: '15.2s', delay: '-6.8s', drift: '26px', anim: 'flakeFallA'},
+  {left: '31.5%', size: 2, opacity: 0.32, duration: '20.7s', delay: '-17.1s', drift: '19px', anim: 'flakeFallC'},
+  {left: '35.8%', size: 3.5, opacity: 0.5, duration: '12.6s', delay: '-5.4s', drift: '34px', anim: 'flakeFallB'},
+  {left: '39.4%', size: 2.5, opacity: 0.36, duration: '17.9s', delay: '-9.3s', drift: '21px', anim: 'flakeFallA'},
+  {left: '43.1%', size: 4, opacity: 0.58, duration: '10.7s', delay: '-2.1s', drift: '38px', anim: 'flakeFallC'},
+  {left: '47.7%', size: 2, opacity: 0.26, duration: '23.4s', delay: '-12.9s', drift: '15px', anim: 'flakeFallB'},
+  {left: '51.2%', size: 3, opacity: 0.44, duration: '14.3s', delay: '-7.6s', drift: '28px', anim: 'flakeFallA'},
+  {left: '54.9%', size: 4.5, opacity: 0.64, duration: '9.4s', delay: '-6.1s', drift: '44px', anim: 'flakeFallB'},
+  {left: '58.6%', size: 2, opacity: 0.3, duration: '21.5s', delay: '-18.4s', drift: '17px', anim: 'flakeFallC'},
+  {left: '62.3%', size: 3.5, opacity: 0.46, duration: '13.1s', delay: '-0.8s', drift: '31px', anim: 'flakeFallA'},
+  {left: '66.8%', size: 2.5, opacity: 0.35, duration: '18.6s', delay: '-10.5s', drift: '23px', anim: 'flakeFallB'},
+  {left: '70.4%', size: 4, opacity: 0.54, duration: '11.2s', delay: '-4.9s', drift: '35px', anim: 'flakeFallC'},
+  {left: '74.1%', size: 2, opacity: 0.29, duration: '22.8s', delay: '-15.2s', drift: '20px', anim: 'flakeFallA'},
+  {left: '78.5%', size: 3, opacity: 0.43, duration: '15.8s', delay: '-3.3s', drift: '27px', anim: 'flakeFallC'},
+  {left: '82.2%', size: 4.5, opacity: 0.6, duration: '10.3s', delay: '-8.2s', drift: '40px', anim: 'flakeFallA'},
+  {left: '86.4%', size: 2.5, opacity: 0.37, duration: '17.1s', delay: '-13.4s', drift: '22px', anim: 'flakeFallB'},
+  {left: '90.7%', size: 3.5, opacity: 0.49, duration: '12.9s', delay: '-6.4s', drift: '33px', anim: 'flakeFallC'},
+  {left: '94.3%', size: 2, opacity: 0.31, duration: '20.2s', delay: '-11.8s', drift: '18px', anim: 'flakeFallA'},
+  {left: '97.6%', size: 3, opacity: 0.45, duration: '14.9s', delay: '-2.7s', drift: '25px', anim: 'flakeFallB'},
+  {left: '13.4%', size: 2, opacity: 0.24, duration: '24.6s', delay: '-19.1s', drift: '14px', anim: 'flakeFallB'},
+  {left: '41.5%', size: 2.5, opacity: 0.33, duration: '19.8s', delay: '-16.3s', drift: '20px', anim: 'flakeFallA'},
+  {left: '64.7%', size: 2, opacity: 0.27, duration: '23.9s', delay: '-5.7s', drift: '16px', anim: 'flakeFallC'},
+  {left: '84.9%', size: 2.5, opacity: 0.39, duration: '16.9s', delay: '-9.8s', drift: '24px', anim: 'flakeFallA'},
+  {left: '29.3%', size: 4, opacity: 0.52, duration: '11.5s', delay: '-10.1s', drift: '37px', anim: 'flakeFallB'},
+  {left: '72.6%', size: 3, opacity: 0.41, duration: '14.6s', delay: '-12.2s', drift: '29px', anim: 'flakeFallC'},
+  {left: '49.1%', size: 2.5, opacity: 0.34, duration: '18.2s', delay: '-1.4s', drift: '19px', anim: 'flakeFallB'},
+];
 
 /**
  * Lightweight mouse-reactive winter backdrop behind the UI (`z-0`).
@@ -258,8 +303,24 @@ export function SnowAndFireworks({fireworkSignal}: SnowAndFireworksProps) {
           ref={windRef}
           className="absolute inset-0 will-change-transform [backface-visibility:hidden]"
         >
-          <div className="snow-layer snow-layer-far" />
-          <div className="snow-layer snow-layer-near" />
+          {FLAKES.map((f, i) => (
+            <span
+              key={i}
+              className="snow-flake"
+              style={
+                {
+                  left: f.left,
+                  width: `${f.size}px`,
+                  height: `${f.size}px`,
+                  opacity: f.opacity,
+                  animationName: f.anim,
+                  animationDuration: f.duration,
+                  animationDelay: f.delay,
+                  '--drift': f.drift,
+                } as CSSProperties
+              }
+            />
+          ))}
         </div>
       </div>
       <canvas

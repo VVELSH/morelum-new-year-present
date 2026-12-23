@@ -1,0 +1,285 @@
+import {useCallback, useEffect, useState} from 'react';
+import {ArrowLeft, ArrowRight, Heart, RotateCcw, Check, Play} from 'lucide-react';
+import {SORT_DECK, type SortCardDef} from '../data/questContent';
+import {
+  SORT_MAX_LIVES,
+  SORT_TARGET_SCORE,
+  type SortChoice,
+  resolveSortChoice,
+} from '../utils/questLogic';
+import {soundEngine} from '../utils/soundEngine';
+
+type SortPhase = 'READY' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
+
+interface SortChapterProps {
+  alreadyWon: boolean;
+  bestScore: number;
+  onFinish: (score: number, won: boolean) => void;
+  onNextChapter: () => void;
+}
+
+function shuffledDeck(): SortCardDef[] {
+  const arr = [...SORT_DECK];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+export function SortChapter({
+  alreadyWon,
+  bestScore,
+  onFinish,
+  onNextChapter,
+}: SortChapterProps) {
+  const [phase, setPhase] = useState<SortPhase>('READY');
+  const [deck, setDeck] = useState<SortCardDef[]>(() => shuffledDeck());
+  const [index, setIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(SORT_MAX_LIVES);
+  const [feedback, setFeedback] = useState<{text: string; ok: boolean} | null>(null);
+
+  const startRound = useCallback(() => {
+    setDeck(shuffledDeck());
+    setIndex(0);
+    setScore(0);
+    setLives(SORT_MAX_LIVES);
+    setFeedback(null);
+    setPhase('PLAYING');
+  }, []);
+
+  const currentCard = deck[index];
+
+  const handleChoice = useCallback(
+    (choice: SortChoice) => {
+      if (phase !== 'PLAYING' || !currentCard) return;
+      const outcome = resolveSortChoice(
+        currentCard.expected,
+        choice,
+        score,
+        lives,
+        SORT_TARGET_SCORE,
+      );
+
+      setScore(outcome.nextScore);
+      setLives(outcome.nextLives);
+      setFeedback({
+        text: outcome.correct ? currentCard.goodReply : currentCard.badReply,
+        ok: outcome.correct,
+      });
+
+      if (outcome.correct) {
+        soundEngine.playChime('catch');
+      } else {
+        soundEngine.playChime('hit');
+      }
+
+      if (outcome.wonNow) {
+        soundEngine.playChime('success');
+        setPhase('VICTORY');
+        onFinish(outcome.nextScore, true);
+        return;
+      }
+
+      if (outcome.gameOver) {
+        setPhase('GAME_OVER');
+        onFinish(outcome.nextScore, false);
+        return;
+      }
+
+      if (index + 1 >= deck.length) {
+        const won = outcome.nextScore >= SORT_TARGET_SCORE;
+        setPhase(won ? 'VICTORY' : 'GAME_OVER');
+        onFinish(outcome.nextScore, won);
+        return;
+      }
+
+      setIndex((i) => i + 1);
+    },
+    [phase, currentCard, score, lives, index, deck.length, onFinish],
+  );
+
+  useEffect(() => {
+    if (phase !== 'PLAYING') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleChoice('drop');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleChoice('keep');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, handleChoice]);
+
+  return (
+    <section className="space-y-8 pb-16 animate-fade-up" data-state={phase}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="font-mono text-xs text-[#d9b675]">
+            Часть 07 · цель: {SORT_TARGET_SCORE} верных ответов
+            {bestScore > 0 ? ` · рекорд: ${bestScore}` : ''}
+          </p>
+          <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
+            Собери вечер
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
+            Быстро раскидай карточки в две стороны: что берём в наш новогодний вечер, а что
+            оставляем за бортом. Можно кликать по кнопкам или жать стрелки влево и вправо.
+          </p>
+        </div>
+
+        {(alreadyWon || phase === 'VICTORY') && (
+          <button
+            type="button"
+            onClick={onNextChapter}
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+          >
+            Перейти к ёлке и письму
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      <div className="surface-card mx-auto max-w-xl rounded-2xl p-6 sm:p-8">
+        {/* Compact HUD */}
+        <div className="mb-6 flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="font-mono text-xs text-[#ece8f2] tabular-nums">
+            Счёт: <span className="text-base font-semibold text-[#d9b675]">{score}</span> /{' '}
+            {SORT_TARGET_SCORE}
+          </div>
+          <div className="flex items-center gap-1" aria-label={`Попыток осталось: ${lives}`}>
+            {Array.from({length: SORT_MAX_LIVES}).map((_, i) => (
+              <Heart
+                key={i}
+                aria-hidden="true"
+                className={`h-4 w-4 ${
+                  i < lives ? 'fill-[#a63a4b] text-[#a63a4b]' : 'text-[#3c3554]'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {phase === 'READY' && (
+          <div className="py-6 text-center">
+            <h2 className="text-3xl font-semibold text-[#ece8f2]">Что заберём с собой?</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#a8a2bc]">
+              Набери {SORT_TARGET_SCORE} правильных выборов из карточек ниже и забери «Кружку чая»
+              на ёлку.
+            </p>
+            <button
+              type="button"
+              onClick={startRound}
+              className="mt-6 inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#a63a4b] px-6 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+            >
+              <Play aria-hidden="true" className="h-4 w-4" />
+              Начать
+            </button>
+          </div>
+        )}
+
+        {phase === 'PLAYING' && currentCard && (
+          <div>
+            <div
+              key={currentCard.id}
+              data-testid="sort-active-card"
+              className="animate-fade-up rounded-2xl border border-[#d9b675]/35 bg-[#161326] px-6 py-10 text-center"
+            >
+              <p className="font-mono text-[11px] text-[#9e98b4]">
+                Карточка {index + 1} · {score} из {SORT_TARGET_SCORE}
+              </p>
+              <h2 className="mt-3 text-3xl font-semibold text-[#ece8f2] sm:text-4xl">
+                {currentCard.title}
+              </h2>
+              <p className="mt-2 text-sm text-[#b6b0c9]">{currentCard.detail}</p>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                data-testid="sort-drop-btn"
+                onClick={() => handleChoice('drop')}
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#191529] px-4 py-3 text-sm font-semibold text-[#e6cbd0] transition-colors hover:border-[#a63a4b]/70 hover:bg-[#2a1b2a]"
+              >
+                <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                Оставляем
+              </button>
+              <button
+                type="button"
+                data-testid="sort-keep-btn"
+                onClick={() => handleChoice('keep')}
+                className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-3 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+              >
+                Берём
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+
+            {feedback && (
+              <p
+                role="status"
+                className={`mt-4 text-center text-xs font-medium ${
+                  feedback.ok ? 'text-[#d9b675]' : 'text-[#e08b97]'
+                }`}
+              >
+                {feedback.text}
+              </p>
+            )}
+          </div>
+        )}
+
+        {phase === 'VICTORY' && (
+          <div className="animate-fade-up py-6 text-center">
+            <Check aria-hidden="true" className="mx-auto h-7 w-7 text-[#d9b675]" />
+            <h2 className="mt-3 text-3xl font-semibold text-[#ece8f2]">Вечер собран</h2>
+            <p className="mt-2 text-sm text-[#c6c0d8]">
+              Набрано {score} из {SORT_TARGET_SCORE}. «Кружка чая» уже ждёт тебя в коробке с
+              игрушками.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={startRound}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] hover:bg-white/5"
+              >
+                <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                Сыграть ещё
+              </button>
+              <button
+                type="button"
+                onClick={onNextChapter}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+              >
+                К ёлке и письму
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {phase === 'GAME_OVER' && (
+          <div className="animate-fade-up py-6 text-center">
+            <h2 className="text-3xl font-semibold text-[#ece8f2]">Чуть не хватило</h2>
+            <p className="mt-2 text-sm text-[#c6c0d8]">
+              Верных выборов: {score} из {SORT_TARGET_SCORE}. Попробуем ещё раз?
+            </p>
+            <button
+              type="button"
+              onClick={startRound}
+              className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-6 py-2.5 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+            >
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              Начать заново
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

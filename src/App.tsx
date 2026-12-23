@@ -23,6 +23,9 @@ import {EnvelopesChapter} from './components/EnvelopesChapter';
 import {ArcadeChapter} from './components/ArcadeChapter';
 import {ScratchChapter} from './components/ScratchChapter';
 import {WheelChapter} from './components/WheelChapter';
+import {MemoryChapter} from './components/MemoryChapter';
+import {RoutePuzzleChapter} from './components/RoutePuzzleChapter';
+import {SortChapter} from './components/SortChapter';
 import {FinaleChapter} from './components/FinaleChapter';
 
 const NAV_ITEMS: Array<{id: ChapterId; label: string}> = [
@@ -31,6 +34,9 @@ const NAV_ITEMS: Array<{id: ChapterId; label: string}> = [
   {id: 'arcade', label: 'Аркада'},
   {id: 'scratch', label: 'Скретч'},
   {id: 'wheel', label: 'Колесо'},
+  {id: 'memory', label: 'Мемори'},
+  {id: 'route', label: 'Дорога'},
+  {id: 'sort', label: 'Вечер'},
   {id: 'finale', label: 'Ёлка'},
 ];
 
@@ -177,6 +183,38 @@ export default function App() {
     });
   };
 
+  const handleCompleteMemory = (moves: number) => {
+    setProgress((prev) => {
+      if (!prev.memoryWon) {
+        showToast('Получен ключ: Колокольчик для ёлки');
+      }
+      const nextBest = prev.memoryBestMoves > 0 ? Math.min(prev.memoryBestMoves, moves) : moves;
+      return {...prev, memoryWon: true, memoryBestMoves: nextBest};
+    });
+  };
+
+  const handleCompleteRoute = () => {
+    setProgress((prev) => {
+      if (!prev.routeWon) {
+        showToast('Получен ключ: Билет в Томск для ёлки');
+      }
+      return {...prev, routeWon: true};
+    });
+  };
+
+  const handleFinishSort = (score: number, won: boolean) => {
+    setProgress((prev) => {
+      if (won && !prev.sortWon) {
+        showToast('Получен ключ: Кружка чая для ёлки');
+      }
+      return {
+        ...prev,
+        sortWon: prev.sortWon || won,
+        sortBestScore: Math.max(prev.sortBestScore, score),
+      };
+    });
+  };
+
   const handlePlaceOrnament = (slotId: string, ornamentId: string) => {
     soundEngine.playChime('catch');
     setProgress((prev) => {
@@ -238,7 +276,7 @@ export default function App() {
             Архив EMS · Династия
           </button>
 
-          <nav aria-label="Разделы квеста" className="hidden items-center gap-5 md:flex">
+          <nav aria-label="Разделы квеста" className="hidden items-center gap-3.5 lg:flex xl:gap-5">
             {NAV_ITEMS.map((item) => {
               const active = activeChapter === item.id;
               return (
@@ -246,7 +284,7 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`border-b-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 xl:text-sm ${
                     active
                       ? 'border-[#d9b675] text-[#ece8f2]'
                       : 'border-transparent text-[#a8a2bc] hover:text-[#ece8f2]'
@@ -278,7 +316,7 @@ export default function App() {
               aria-label={mobileMenuOpen ? 'Закрыть меню' : 'Открыть меню'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((o) => !o)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-[#ece8f2] md:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 text-[#ece8f2] lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -292,7 +330,7 @@ export default function App() {
         {mobileMenuOpen && (
           <nav
             aria-label="Мобильное меню"
-            className="border-t border-white/10 bg-[#121020] px-4 py-3 md:hidden"
+            className="border-t border-white/10 bg-[#121020] px-4 py-3 lg:hidden"
           >
             <div className="grid grid-cols-3 gap-2">
               {NAV_ITEMS.map((item) => (
@@ -322,6 +360,8 @@ export default function App() {
             bestScore={progress.bestScore}
             scratchedCount={progress.scratchedCards.length}
             spinsUsed={progress.spinsUsed}
+            memoryBestMoves={progress.memoryBestMoves}
+            sortBestScore={progress.sortBestScore}
             onNavigate={navigate}
           />
         )}
@@ -358,6 +398,32 @@ export default function App() {
             spinsUsed={progress.spinsUsed}
             onWinCertificate={handleWinCertificate}
             onToggleUsed={handleToggleCertificateUsed}
+            onNextChapter={() => navigate('memory')}
+          />
+        )}
+
+        {activeChapter === 'memory' && (
+          <MemoryChapter
+            alreadyWon={progress.memoryWon}
+            bestMoves={progress.memoryBestMoves}
+            onComplete={handleCompleteMemory}
+            onNextChapter={() => navigate('route')}
+          />
+        )}
+
+        {activeChapter === 'route' && (
+          <RoutePuzzleChapter
+            alreadyWon={progress.routeWon}
+            onComplete={handleCompleteRoute}
+            onNextChapter={() => navigate('sort')}
+          />
+        )}
+
+        {activeChapter === 'sort' && (
+          <SortChapter
+            alreadyWon={progress.sortWon}
+            bestScore={progress.sortBestScore}
+            onFinish={handleFinishSort}
             onNextChapter={() => navigate('finale')}
           />
         )}

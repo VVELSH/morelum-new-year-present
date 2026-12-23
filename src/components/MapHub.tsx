@@ -15,6 +15,8 @@ interface MapHubProps {
   bestScore: number;
   scratchedCount: number;
   spinsUsed: number;
+  memoryBestMoves: number;
+  sortBestScore: number;
   onNavigate: (chapter: ChapterId) => void;
 }
 
@@ -24,6 +26,8 @@ export function MapHub({
   bestScore,
   scratchedCount,
   spinsUsed,
+  memoryBestMoves,
+  sortBestScore,
   onNavigate,
 }: MapHubProps) {
   const [selectedCity, setSelectedCity] = useState<string>('novosibirsk');
@@ -58,7 +62,7 @@ export function MapHub({
     {
       id: 'arcade',
       index: '02',
-      title: 'Смена 29 декабря',
+      title: 'Смена 30 декабря',
       meta: bestScore > 0 ? `Рекорд: ${bestScore}` : 'Цель: 25 очков',
       reward: 'Ключ: Мандарин',
       done: keyStatus.arcade,
@@ -80,7 +84,34 @@ export function MapHub({
       meta: `${Math.min(spinsUsed, 4)}/4 круток`,
       reward: 'Ключ: Корона',
       done: keyStatus.wheel,
-      summary: 'Крути за сертификатами без повторов. Все купоны останутся в твоём списке.',
+      summary: 'Крути за сертификатами без повторов. Все купоны останутся в списке.',
+    },
+    {
+      id: 'memory',
+      index: '05',
+      title: 'Мемори · Архив',
+      meta: memoryBestMoves > 0 ? `Рекорд: ${memoryBestMoves} ход.` : '8 пар',
+      reward: 'Ключ: Колокольчик',
+      done: keyStatus.memory,
+      summary: 'Найди пары символов года: EMS, HAD, мандарин, щенок, котёнок и билет.',
+    },
+    {
+      id: 'route',
+      index: '06',
+      title: 'Собери дорогу',
+      meta: keyStatus.route ? 'Маршрут готов' : '4×3 плитки',
+      reward: 'Ключ: Билет',
+      done: keyStatus.route,
+      summary: 'Проложи путь от Барнаула через Новосибирск в Томск в обход камней.',
+    },
+    {
+      id: 'sort',
+      index: '07',
+      title: 'Собери вечер',
+      meta: sortBestScore > 0 ? `Рекорд: ${sortBestScore}/10` : 'Цель: 10',
+      reward: 'Ключ: Кружка чая',
+      done: keyStatus.sort,
+      summary: 'Раскидай карточки: что берём в праздник, а что оставляем в прошлом.',
     },
   ];
 
@@ -96,14 +127,14 @@ export function MapHub({
         <div className="relative z-10 grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
             <p className="font-mono text-xs tracking-[0.14em] text-[#d9b675]">
-              Зимний квест для Ани · собрано ключей: {keyStatus.count} из 4
+              Зимний квест для Ани · собрано ключей: {keyStatus.count} из {keyStatus.total}
             </p>
             <h1 className="mt-3 text-4xl font-semibold leading-[1.08] text-[#ece8f2] sm:text-5xl lg:text-6xl">
-              От лички в Дискорде до Нового года в Томске
+              От просьбы отдать отдел до Нового года в Томске
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#c6c0d8] sm:text-base">
-              Четыре короткие части вместо обычной открытки. Пройди их в любом порядке, забери все
-              четыре игрушки и наряди ёлку перед тем, как открыть письмо.
+              Семь коротких частей вместо обычной открытки. Пройди их в любом порядке, забери все
+              семь игрушек и наряди ёлку перед тем, как открыть письмо.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
@@ -117,7 +148,7 @@ export function MapHub({
               {keyStatus.allCollected && (
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#d9b675]">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
-                  Все четыре ключа готовы
+                  Все семь ключей готовы
                 </span>
               )}
             </div>
@@ -127,7 +158,7 @@ export function MapHub({
           <div className="lg:col-span-5">
             <div className="rounded-xl border border-white/12 bg-[#111021]/85 p-5 sm:p-6">
               <p className="font-mono text-xs tracking-[0.1em] text-[#a8a2bc]">
-                Приезд в Томск · 29 декабря, 06:50 (UTC+7)
+                Приезд в Томск · 30 декабря, 06:50
               </p>
               {countdown.arrived ? (
                 <div className="mt-4">
@@ -135,7 +166,7 @@ export function MapHub({
                     Время пришло
                   </p>
                   <p className="mt-1 text-sm text-[#c6c0d8]">
-                    29 декабря, 06:50 уже наступило. Четвёртая встреча здесь.
+                    30 декабря, 06:50 уже наступило. Четвёртая встреча здесь.
                   </p>
                 </div>
               ) : (
@@ -325,78 +356,78 @@ export function MapHub({
         </div>
       </section>
 
-      {/* 4 Quest Chapters */}
+      {/* 7 Quest Chapters + Finale (balanced 4x2 grid on desktop) */}
       <section>
         <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-3xl font-semibold text-[#ece8f2]">Четыре части дела</h2>
+          <h2 className="text-3xl font-semibold text-[#ece8f2]">Семь частей дела</h2>
           <p className="text-xs text-[#9e98b4]">
-            Собери все четыре игрушки, чтобы открыть ёлку и письмо
+            Собери все семь игрушек, чтобы открыть ёлку и письмо
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {chapters.map((chapter) => (
             <button
               key={chapter.id}
               type="button"
               onClick={() => onNavigate(chapter.id)}
-              className="surface-card group flex min-h-[168px] flex-col justify-between rounded-2xl p-6 text-left transition-colors hover:border-[#d9b675]/45 hover:bg-[#1f1a31]"
+              className="surface-card group flex min-h-[192px] flex-col justify-between rounded-2xl p-5 text-left transition-colors hover:border-[#d9b675]/45 hover:bg-[#1f1a31]"
             >
               <div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-mono text-xs text-[#a8a2bc]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-[#a8a2bc]">
                     {chapter.index} · {chapter.meta}
                   </span>
-                  {chapter.done ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#d9b675]">
-                      <Check aria-hidden="true" className="h-3.5 w-3.5" />
-                      Получено
-                    </span>
-                  ) : (
-                    <span className="text-xs text-[#8f89a5]">{chapter.reward}</span>
+                  {chapter.done && (
+                    <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#d9b675]" />
                   )}
                 </div>
-                <h3 className="mt-3 text-2xl font-semibold text-[#ece8f2] group-hover:text-[#f5f1fa]">
+                <h3 className="mt-3 text-xl font-semibold leading-snug text-[#ece8f2] group-hover:text-[#f5f1fa]">
                   {chapter.title}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#a8a2bc]">{chapter.summary}</p>
+                <p className="mt-2 text-xs leading-relaxed text-[#a8a2bc]">{chapter.summary}</p>
               </div>
-              <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#d9b675]">
-                {chapter.done ? 'Пересмотреть' : 'Открыть'}
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-              </span>
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d9b675]">
+                  {chapter.done ? 'Пересмотреть' : 'Открыть'}
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </span>
+                {!chapter.done && (
+                  <span className="truncate text-[10px] text-[#8f89a5]">{chapter.reward}</span>
+                )}
+              </div>
             </button>
           ))}
-        </div>
 
-        {/* Finale Banner Row */}
-        <button
-          type="button"
-          onClick={() => onNavigate('finale')}
-          className={`mt-4 flex w-full flex-col items-start justify-between gap-4 rounded-2xl border p-6 text-left transition-colors sm:flex-row sm:items-center ${
-            keyStatus.allCollected
-              ? 'border-[#d9b675]/50 bg-[#251d38] hover:bg-[#2c2242]'
-              : 'border-white/12 bg-[#161322]/90 hover:border-white/25'
-          }`}
-        >
-          <div>
-            <p className="font-mono text-xs text-[#d9b675]">
-              05 · Финал · ключи {keyStatus.count}/4
-            </p>
-            <h3 className="mt-1 text-2xl font-semibold text-[#ece8f2]">
-              Ёлка желаний, салют и письмо
-            </h3>
-            <p className="mt-1 text-sm text-[#a8a2bc]">
-              {keyStatus.allCollected
-                ? 'Все игрушки собраны. Можно наряжать ёлку и запускать салют.'
-                : 'Заглянуть можно уже сейчас, а полный набор игрушек откроется после четырёх частей.'}
-            </p>
-          </div>
-          <span className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] whitespace-nowrap">
-            Открыть финал
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </span>
-        </button>
+          {/* Finale card as balanced 8th slot */}
+          <button
+            type="button"
+            onClick={() => onNavigate('finale')}
+            className={`group flex min-h-[192px] flex-col justify-between rounded-2xl border p-5 text-left transition-colors ${
+              keyStatus.allCollected
+                ? 'border-[#d9b675]/55 bg-[#251d38] hover:bg-[#2c2242]'
+                : 'border-[#a63a4b]/35 bg-[#1b1426]/92 hover:border-[#d9b675]/45'
+            }`}
+          >
+            <div>
+              <p className="font-mono text-[11px] text-[#d9b675]">
+                08 · Финал · {keyStatus.count}/{keyStatus.total}
+              </p>
+              <h3 className="mt-3 text-xl font-semibold leading-snug text-[#ece8f2]">
+                Ёлка и письмо
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#b7b1c9]">
+                {keyStatus.allCollected
+                  ? 'Все игрушки готовы. Можно наряжать ёлку и запускать салют.'
+                  : 'Зайти можно уже сейчас, письмо откроется после всех ключей.'}
+              </p>
+            </div>
+            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#d9b675]">
+              Открыть финал
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </button>
+        </div>
       </section>
     </div>
   );

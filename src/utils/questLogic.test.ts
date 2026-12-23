@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_PROGRESS,
+  buildMemoryDeck,
   circleHitsPaddle,
   clampPlayerX,
   computeKeyStatus,
   computeWheelTargetRotation,
+  createInitialRouteBoard,
+  evaluateRouteBoard,
   getCountdownParts,
   isPasswordValid,
   pickNextCertificateIndex,
   resolveArcadeCatch,
+  resolveSortChoice,
   sanitizeProgress,
 } from './questLogic';
 
@@ -79,18 +83,73 @@ test('wheel picker avoids already won certificates until all are collected', () 
   assert.ok(Math.abs(landedCenter) < 0.001 || Math.abs(landedCenter - 360) < 0.001);
 });
 
-test('computeKeyStatus tracks all 4 keys and sanitizeProgress defaults soundOn to true', () => {
+test('computeKeyStatus tracks all 7 keys and sanitizeProgress defaults soundOn to true', () => {
   const p = sanitizeProgress({
     unlocked: true,
     openedEnvelopes: ['1', '2', '3', '4', '5', '6'],
     arcadeWon: true,
     scratchedCards: ['s1', 's2', 's3', 's4', 's5', 's6'],
     spinsUsed: 4,
+    memoryWon: true,
+    routeWon: true,
+    sortWon: false,
   });
   assert.equal(p.soundOn, true);
   assert.equal(DEFAULT_PROGRESS.soundOn, true);
 
-  const status = computeKeyStatus(p, 6, 6);
-  assert.equal(status.count, 4);
-  assert.equal(status.allCollected, true);
+  const partial = computeKeyStatus(p, 6, 6);
+  assert.equal(partial.count, 6);
+  assert.equal(partial.total, 7);
+  assert.equal(partial.allCollected, false);
+
+  const full = computeKeyStatus({...p, sortWon: true}, 6, 6);
+  assert.equal(full.count, 7);
+  assert.equal(full.allCollected, true);
+});
+
+test('buildMemoryDeck creates balanced shuffled pairs', () => {
+  const deck = buildMemoryDeck(['ems', 'had', 'puppy'], () => 0.4);
+  assert.equal(deck.length, 6);
+  const counts = new Map<string, number>();
+  for (const card of deck) {
+    counts.set(card.pairId, (counts.get(card.pairId) ?? 0) + 1);
+  }
+  assert.equal(counts.get('ems'), 2);
+  assert.equal(counts.get('had'), 2);
+  assert.equal(counts.get('puppy'), 2);
+});
+
+test('evaluateRouteBoard detects unsolved initial board and solved winding route', () => {
+  const initial = createInitialRouteBoard();
+  const res0 = evaluateRouteBoard(initial);
+  assert.equal(res0.solved, false);
+  assert.equal(res0.reachedGoal, false);
+
+  const solvedBoard = initial.map((tile) => {
+    if (tile.id === '0-0') return {...tile, rotation: 1}; // E-S
+    if (tile.id === '1-0') return {...tile, rotation: 1}; // E-W
+    if (tile.id === '3-0') return {...tile, rotation: 2}; // S-W
+    if (tile.id === '0-1') return {...tile, rotation: 0}; // N-S
+    if (tile.id === '3-1') return {...tile, rotation: 0}; // N-S
+    return tile;
+  });
+
+  const res1 = evaluateRouteBoard(solvedBoard);
+  assert.equal(res1.reachedCheckpoint, true);
+  assert.equal(res1.reachedGoal, true);
+  assert.equal(res1.solved, true);
+});
+
+test('resolveSortChoice handles correct picks, mistakes, victory, and game over', () => {
+  const hit = resolveSortChoice('keep', 'keep', 9, 3, 10);
+  assert.equal(hit.correct, true);
+  assert.equal(hit.nextScore, 10);
+  assert.equal(hit.wonNow, true);
+  assert.equal(hit.gameOver, false);
+
+  const miss = resolveSortChoice('drop', 'keep', 4, 1, 10);
+  assert.equal(miss.correct, false);
+  assert.equal(miss.nextScore, 4);
+  assert.equal(miss.nextLives, 0);
+  assert.equal(miss.gameOver, true);
 });

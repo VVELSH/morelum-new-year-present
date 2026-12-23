@@ -1,4 +1,13 @@
-export type ChapterId = 'map' | 'envelopes' | 'arcade' | 'scratch' | 'wheel' | 'finale';
+export type ChapterId =
+  | 'map'
+  | 'envelopes'
+  | 'arcade'
+  | 'scratch'
+  | 'wheel'
+  | 'memory'
+  | 'route'
+  | 'sort'
+  | 'finale';
 
 export interface QuestProgress {
   unlocked: boolean;
@@ -9,6 +18,11 @@ export interface QuestProgress {
   wonCertificates: string[];
   usedCertificates: string[];
   spinsUsed: number;
+  memoryWon: boolean;
+  memoryBestMoves: number;
+  routeWon: boolean;
+  sortWon: boolean;
+  sortBestScore: number;
   placedOrnaments: Record<string, string>; // slotId -> ornamentId
   wishText: string;
   soundOn: boolean;
@@ -18,6 +32,8 @@ export const STORAGE_KEY = 'ems_dynasty_quest_v1';
 export const ARCADE_TARGET_SCORE = 25;
 export const ARCADE_MAX_LIVES = 3;
 export const WHEEL_REQUIRED_SPINS = 4;
+export const SORT_TARGET_SCORE = 10;
+export const SORT_MAX_LIVES = 3;
 
 export const DEFAULT_PROGRESS: QuestProgress = {
   unlocked: false,
@@ -28,6 +44,11 @@ export const DEFAULT_PROGRESS: QuestProgress = {
   wonCertificates: [],
   usedCertificates: [],
   spinsUsed: 0,
+  memoryWon: false,
+  memoryBestMoves: 0,
+  routeWon: false,
+  sortWon: false,
+  sortBestScore: 0,
   placedOrnaments: {},
   wishText: '',
   soundOn: true,
@@ -247,12 +268,196 @@ export function computeWheelTargetRotation(
   return currentRotation + extraTurns * 360 + delta;
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Memory mini-game                                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface MemoryCardInstance {
+  uid: string;
+  pairId: string;
+}
+
+export function buildMemoryDeck(
+  pairIds: string[],
+  randomFn: () => number = Math.random,
+): MemoryCardInstance[] {
+  const deck: MemoryCardInstance[] = [];
+  for (const pairId of pairIds) {
+    deck.push({uid: `${pairId}-a`, pairId});
+    deck.push({uid: `${pairId}-b`, pairId});
+  }
+  for (let i = deck.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.max(0, Math.min(0.999999, randomFn())) * (i + 1));
+    const tmp = deck[i];
+    deck[i] = deck[j];
+    deck[j] = tmp;
+  }
+  return deck;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Route puzzle mini-game (4x3 grid: Barnaul -> Novosibirsk -> Tomsk)        */
+/* -------------------------------------------------------------------------- */
+
+// Directions: 0 = N, 1 = E, 2 = S, 3 = W
+export type RouteDir = 0 | 1 | 2 | 3;
+export type RouteTileShape = 'straight' | 'corner' | 'stub' | 'stone';
+
+export interface RouteTileState {
+  id: string;
+  col: number;
+  row: number;
+  shape: RouteTileShape;
+  rotation: number; // 0..3 quarter-turns clockwise
+  fixed?: boolean;
+  cityLabel?: string;
+  role?: 'start' | 'checkpoint' | 'goal' | 'stone';
+}
+
+export const ROUTE_COLS = 4;
+export const ROUTE_ROWS = 3;
+
+const BASE_DIRS: Record<RouteTileShape, RouteDir[]> = {
+  straight: [0, 2], // N-S at rot 0; E-W at rot 1
+  corner: [0, 1], // N-E at rot 0; E-S at rot 1; S-W at rot 2; W-N at rot 3
+  stub: [0], // N at rot 0
+  stone: [],
+};
+
+const DIR_DELTA: Record<RouteDir, {dc: number; dr: number; opposite: RouteDir}> = {
+  0: {dc: 0, dr: -1, opposite: 2},
+  1: {dc: 1, dr: 0, opposite: 3},
+  2: {dc: 0, dr: 1, opposite: 0},
+  3: {dc: -1, dr: 0, opposite: 1},
+};
+
+export function getConnectedDirs(shape: RouteTileShape, rotation: number): RouteDir[] {
+  const rot = ((rotation % 4) + 4) % 4;
+  return BASE_DIRS[shape].map((d) => ((d + rot) % 4) as RouteDir);
+}
+
+export function createInitialRouteBoard(): RouteTileState[] {
+  // Valid winding path avoids the two stone tiles in row 1:
+  // (0,2) Barnaul [N] -> (0,1) [N-S] -> (0,0) [E-S] -> (1,0) [E-W]
+  // -> (2,0) Novosibirsk [W-E] -> (3,0) [W-S] -> (3,1) [N-S] -> (3,2) Tomsk [N]
+  return [
+    {id: '0-0', col: 0, row: 0, shape: 'corner', rotation: 3}, // solved: 1 (E-S)
+    {id: '1-0', col: 1, row: 0, shape: 'straight', rotation: 0}, // solved: 1 (E-W)
+    {id: '2-0', col: 2, row: 0, shape: 'straight', rotation: 1, fixed: true, cityLabel: 'Новосибирск', role: 'checkpoint'},
+    {id: '3-0', col: 3, row: 0, shape: 'corner', rotation: 0}, // solved: 2 (S-W)
+
+    {id: '0-1', col: 0, row: 1, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
+    {id: '1-1', col: 1, row: 1, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '2-1', col: 2, row: 1, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '3-1', col: 3, row: 1, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
+
+    {id: '0-2', col: 0, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Барнаул', role: 'start'},
+    {id: '1-2', col: 1, row: 2, shape: 'corner', rotation: 0}, // optional scenery track
+    {id: '2-2', col: 2, row: 2, shape: 'straight', rotation: 1}, // optional scenery track
+    {id: '3-2', col: 3, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Томск', role: 'goal'},
+  ];
+}
+
+export interface RouteEvalResult {
+  connectedIds: string[];
+  reachedCheckpoint: boolean;
+  reachedGoal: boolean;
+  solved: boolean;
+}
+
+export function evaluateRouteBoard(board: RouteTileState[]): RouteEvalResult {
+  const byPos = new Map<string, RouteTileState>();
+  let start: RouteTileState | undefined;
+  let checkpointId: string | undefined;
+  let goalId: string | undefined;
+
+  for (const tile of board) {
+    byPos.set(`${tile.col}-${tile.row}`, tile);
+    if (tile.role === 'start') start = tile;
+    if (tile.role === 'checkpoint') checkpointId = tile.id;
+    if (tile.role === 'goal') goalId = tile.id;
+  }
+
+  if (!start) {
+    return {connectedIds: [], reachedCheckpoint: false, reachedGoal: false, solved: false};
+  }
+
+  const visited = new Set<string>([start.id]);
+  const queue: RouteTileState[] = [start];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const dirs = getConnectedDirs(cur.shape, cur.rotation);
+    for (const d of dirs) {
+      const {dc, dr, opposite} = DIR_DELTA[d];
+      const next = byPos.get(`${cur.col + dc}-${cur.row + dr}`);
+      if (!next || visited.has(next.id) || next.shape === 'stone') continue;
+      const nextDirs = getConnectedDirs(next.shape, next.rotation);
+      if (nextDirs.includes(opposite)) {
+        visited.add(next.id);
+        queue.push(next);
+      }
+    }
+  }
+
+  const reachedCheckpoint = checkpointId ? visited.has(checkpointId) : true;
+  const reachedGoal = goalId ? visited.has(goalId) : false;
+
+  return {
+    connectedIds: Array.from(visited),
+    reachedCheckpoint,
+    reachedGoal,
+    solved: reachedCheckpoint && reachedGoal,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Evening sort mini-game                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type SortChoice = 'keep' | 'drop';
+
+export interface SortOutcome {
+  correct: boolean;
+  nextScore: number;
+  nextLives: number;
+  wonNow: boolean;
+  gameOver: boolean;
+}
+
+export function resolveSortChoice(
+  expected: SortChoice,
+  picked: SortChoice,
+  currentScore: number,
+  currentLives: number,
+  targetScore: number = SORT_TARGET_SCORE,
+): SortOutcome {
+  const correct = expected === picked;
+  const nextScore = correct ? currentScore + 1 : currentScore;
+  const nextLives = correct ? currentLives : Math.max(0, currentLives - 1);
+  return {
+    correct,
+    nextScore,
+    nextLives,
+    wonNow: correct && currentScore < targetScore && nextScore >= targetScore,
+    gameOver: nextLives <= 0,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Keys & persistence                                                        */
+/* -------------------------------------------------------------------------- */
+
 export interface KeyStatus {
   envelopes: boolean;
   arcade: boolean;
   scratch: boolean;
   wheel: boolean;
+  memory: boolean;
+  route: boolean;
+  sort: boolean;
   count: number;
+  total: number;
   allCollected: boolean;
 }
 
@@ -265,8 +470,13 @@ export function computeKeyStatus(
   const arcade = progress.arcadeWon;
   const scratch = progress.scratchedCards.length >= totalScratchCards;
   const wheel = progress.spinsUsed >= WHEEL_REQUIRED_SPINS;
-  const count = [envelopes, arcade, scratch, wheel].filter(Boolean).length;
-  return {envelopes, arcade, scratch, wheel, count, allCollected: count === 4};
+  const memory = progress.memoryWon;
+  const route = progress.routeWon;
+  const sort = progress.sortWon;
+  const flags = [envelopes, arcade, scratch, wheel, memory, route, sort];
+  const count = flags.filter(Boolean).length;
+  const total = flags.length;
+  return {envelopes, arcade, scratch, wheel, memory, route, sort, count, total, allCollected: count === total};
 }
 
 export function sanitizeProgress(raw: unknown): QuestProgress {
@@ -289,6 +499,17 @@ export function sanitizeProgress(raw: unknown): QuestProgress {
       ? obj.usedCertificates.filter((x): x is string => typeof x === 'string')
       : [],
     spinsUsed: typeof obj.spinsUsed === 'number' && Number.isFinite(obj.spinsUsed) ? Math.max(0, Math.floor(obj.spinsUsed)) : 0,
+    memoryWon: Boolean(obj.memoryWon),
+    memoryBestMoves:
+      typeof obj.memoryBestMoves === 'number' && Number.isFinite(obj.memoryBestMoves)
+        ? Math.max(0, Math.floor(obj.memoryBestMoves))
+        : 0,
+    routeWon: Boolean(obj.routeWon),
+    sortWon: Boolean(obj.sortWon),
+    sortBestScore:
+      typeof obj.sortBestScore === 'number' && Number.isFinite(obj.sortBestScore)
+        ? Math.max(0, Math.floor(obj.sortBestScore))
+        : 0,
     placedOrnaments:
       obj.placedOrnaments && typeof obj.placedOrnaments === 'object' && !Array.isArray(obj.placedOrnaments)
         ? Object.fromEntries(
