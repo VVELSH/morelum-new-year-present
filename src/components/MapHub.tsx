@@ -301,6 +301,9 @@ export function MapHub({
                 );
               })}
             </svg>
+            <p className="mt-3 border-t border-white/10 pt-3 text-xs text-[#a8a2bc]">
+              Между поездками нас держит Дискорд: там проходят главные вечера, когда мы далеко друг от друга.
+            </p>
           </div>
 
           <div className="space-y-4 lg:col-span-4">

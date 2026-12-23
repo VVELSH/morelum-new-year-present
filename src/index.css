@@ -136,57 +136,6 @@
   animation: subtleFloat 4.8s ease-in-out infinite;
 }
 
-@keyframes snowFallFar {
-  0% {
-    transform: translate3d(0, -100vh, 0);
-  }
-  50% {
-    transform: translate3d(14px, -50vh, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes snowFallMid {
-  0% {
-    transform: translate3d(0, -100vh, 0);
-  }
-  50% {
-    transform: translate3d(-18px, -50vh, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes snowFallNear {
-  0% {
-    transform: translate3d(0, -100vh, 0);
-  }
-  50% {
-    transform: translate3d(24px, -50vh, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.snow-track-far {
-  animation: snowFallFar 24s linear infinite;
-  will-change: transform;
-}
-
-.snow-track-mid {
-  animation: snowFallMid 16s linear infinite;
-  will-change: transform;
-}
-
-.snow-track-near {
-  animation: snowFallNear 11s linear infinite;
-  will-change: transform;
-}
-
 .surface-card {
   background-color: rgba(24, 21, 38, 0.88);
   border: 1px solid var(--border-hairline);
@@ -201,10 +150,7 @@
   .animate-fade-up,
   .animate-envelope-pop,
   .animate-shake,
-  .animate-gentle-float,
-  .snow-track-far,
-  .snow-track-mid,
-  .snow-track-near {
+  .animate-gentle-float {
     animation: none !important;
   }
 
