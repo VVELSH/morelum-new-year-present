@@ -106,7 +106,7 @@ class WinterSoundEngine {
     harm.stop(now + 1.2);
   }
 
-  public playChime(type: 'unlock' | 'catch' | 'hit' | 'success' | 'tick' | 'firework'): void {
+  public playChime(type: 'unlock' | 'catch' | 'hit' | 'success' | 'tick' | 'firework' | 'page'): void {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     const out = this.masterGain ?? ctx?.destination;
@@ -148,6 +148,9 @@ class WinterSoundEngine {
       tone(320, 0, 0.18, 0.025, 'sine');
       tone(880, 0.12, 0.35, 0.03, 'triangle');
       tone(1174, 0.16, 0.45, 0.025, 'sine');
+    } else if (type === 'page') {
+      tone(290, 0, 0.11, 0.015, 'triangle');
+      tone(440, 0.08, 0.16, 0.014, 'sine');
     }
   }
 }

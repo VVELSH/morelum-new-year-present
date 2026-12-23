@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {Volume2, VolumeX, Menu, X} from 'lucide-react';
 import {ENVELOPES, SCRATCH_CARDS} from './data/questContent';
 import {
@@ -27,6 +27,10 @@ import {MemoryChapter} from './components/MemoryChapter';
 import {RoutePuzzleChapter} from './components/RoutePuzzleChapter';
 import {SortChapter} from './components/SortChapter';
 import {FinaleChapter} from './components/FinaleChapter';
+import {
+  ChapterTransitionOverlay,
+  type TransitionState,
+} from './components/ChapterTransitionOverlay';
 
 const NAV_ITEMS: Array<{id: ChapterId; label: string}> = [
   {id: 'map', label: 'Карта'},
@@ -66,6 +70,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [fireworkSignal, setFireworkSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [chapterTransition, setChapterTransition] = useState<TransitionState | null>(null);
+  const transitionIdRef = useRef(0);
+  const transitionTimersRef = useRef<{swap?: number; done?: number}>({});
 
   const keyStatus = useMemo(
     () => computeKeyStatus(progress, ENVELOPES.length, SCRATCH_CARDS.length),
@@ -105,10 +112,48 @@ export default function App() {
     }, 3400);
   };
 
+  useEffect(() => {
+    const timers = transitionTimersRef.current;
+    return () => {
+      if (timers.swap !== undefined) window.clearTimeout(timers.swap);
+      if (timers.done !== undefined) window.clearTimeout(timers.done);
+    };
+  }, []);
+
   const navigate = (chapter: ChapterId) => {
-    setActiveChapter(chapter);
     setMobileMenuOpen(false);
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    if (chapter === activeChapter) {
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      return;
+    }
+
+    if (transitionTimersRef.current.swap !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.swap);
+    }
+    if (transitionTimersRef.current.done !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.done);
+    }
+
+    const currIdx = NAV_ITEMS.findIndex((item) => item.id === activeChapter);
+    const nextIdx = NAV_ITEMS.findIndex((item) => item.id === chapter);
+    const direction = nextIdx >= currIdx ? 'forward' : 'backward';
+
+    soundEngine.playChime('page');
+    transitionIdRef.current += 1;
+    setChapterTransition({
+      id: transitionIdRef.current,
+      target: chapter,
+      direction,
+    });
+
+    transitionTimersRef.current.swap = window.setTimeout(() => {
+      setActiveChapter(chapter);
+      window.scrollTo({top: 0, behavior: 'auto'});
+    }, 270);
+
+    transitionTimersRef.current.done = window.setTimeout(() => {
+      setChapterTransition(null);
+    }, 810);
   };
 
   const handleUnlock = () => {
@@ -442,6 +487,7 @@ export default function App() {
         )}
       </main>
 
+      <ChapterTransitionOverlay transition={chapterTransition} />
       <SnowAndFireworks fireworkSignal={fireworkSignal} />
 
       {toast && (
