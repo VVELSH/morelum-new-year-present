@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight, Heart, RotateCcw, Check, Play} from 'lucide-react';
 import {SORT_DECK, type SortCardDef} from '../data/questContent';
 import {
@@ -41,6 +41,8 @@ export function SortChapter({
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(SORT_MAX_LIVES);
   const [feedback, setFeedback] = useState<{text: string; ok: boolean} | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const swipeStartXRef = useRef<number | null>(null);
 
   const startRound = useCallback(() => {
     setDeck(shuffledDeck());
@@ -189,7 +191,37 @@ export function SortChapter({
             <div
               key={currentCard.id}
               data-testid="sort-active-card"
-              className="animate-fade-up rounded-2xl border border-[#d9b675]/35 bg-[#161326] px-6 py-10 text-center"
+              onPointerDown={(e) => {
+                swipeStartXRef.current = e.clientX;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                if (swipeStartXRef.current === null) return;
+                setDragOffsetX(e.clientX - swipeStartXRef.current);
+              }}
+              onPointerUp={() => {
+                if (swipeStartXRef.current === null) return;
+                const dx = dragOffsetX;
+                swipeStartXRef.current = null;
+                setDragOffsetX(0);
+                if (dx <= -65) handleChoice('drop');
+                else if (dx >= 65) handleChoice('keep');
+              }}
+              onPointerCancel={() => {
+                swipeStartXRef.current = null;
+                setDragOffsetX(0);
+              }}
+              style={{
+                transform: `translate3d(${dragOffsetX}px, 0, 0) rotate(${(dragOffsetX * 0.035).toFixed(2)}deg)`,
+                transition: dragOffsetX === 0 ? 'transform 160ms ease-out' : 'none',
+              }}
+              className={`animate-fade-up cursor-grab touch-pan-y select-none rounded-2xl border bg-[#161326] px-6 py-10 text-center active:cursor-grabbing ${
+                dragOffsetX > 35
+                  ? 'border-[#d9b675]/70'
+                  : dragOffsetX < -35
+                    ? 'border-[#a63a4b]/70'
+                    : 'border-[#d9b675]/35'
+              }`}
             >
               <p className="font-mono text-[11px] text-[#9e98b4]">
                 Карточка {index + 1} · {score} из {SORT_TARGET_SCORE}
@@ -198,6 +230,9 @@ export function SortChapter({
                 {currentCard.title}
               </h2>
               <p className="mt-2 text-sm text-[#b6b0c9]">{currentCard.detail}</p>
+              <p className="mt-4 font-mono text-[10px] text-[#7c7692]">
+                Свайп влево или вправо
+              </p>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">
@@ -242,6 +277,9 @@ export function SortChapter({
               Набрано {score} из {SORT_TARGET_SCORE}. «Кружка чая» уже ждёт тебя в коробке с
               игрушками.
             </p>
+            {feedback && (
+              <p className="mt-2 text-xs font-medium text-[#d9b675]">{feedback.text}</p>
+            )}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"

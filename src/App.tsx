@@ -305,7 +305,11 @@ export default function App() {
     return (
       <>
         <ParallaxBackdrop />
-        <LockGate onUnlock={handleUnlock} />
+        <LockGate
+          soundOn={progress.soundOn}
+          onToggleSound={toggleSound}
+          onUnlock={handleUnlock}
+        />
         <SnowAndFireworks fireworkSignal={fireworkSignal} />
       </>
     );
@@ -436,6 +440,7 @@ export default function App() {
             bestScore={progress.bestScore}
             scratchedCount={progress.scratchedCards.length}
             spinsUsed={progress.spinsUsed}
+            wonCertificatesCount={progress.wonCertificates.length}
             memoryBestMoves={progress.memoryBestMoves}
             sortBestScore={progress.sortBestScore}
             onNavigate={navigate}
@@ -509,7 +514,7 @@ export default function App() {
             keyStatus={keyStatus}
             placedOrnaments={progress.placedOrnaments}
             wishText={progress.wishText}
-            wonCertificatesCount={progress.wonCertificates.length}
+            wonCertificateIds={progress.wonCertificates}
             onPlaceOrnament={handlePlaceOrnament}
             onAutoDecorate={handleAutoDecorate}
             onClearTree={handleClearTree}

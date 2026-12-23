@@ -15,6 +15,7 @@ interface MapHubProps {
   bestScore: number;
   scratchedCount: number;
   spinsUsed: number;
+  wonCertificatesCount: number;
   memoryBestMoves: number;
   sortBestScore: number;
   onNavigate: (chapter: ChapterId) => void;
@@ -26,6 +27,7 @@ export function MapHub({
   bestScore,
   scratchedCount,
   spinsUsed,
+  wonCertificatesCount,
   memoryBestMoves,
   sortBestScore,
   onNavigate,
@@ -81,7 +83,9 @@ export function MapHub({
       id: 'wheel',
       index: '04',
       title: 'Колесо Династии',
-      meta: `${Math.min(spinsUsed, 4)}/4 круток`,
+      meta: keyStatus.wheel
+        ? `${wonCertificatesCount}/9 купонов`
+        : `${Math.min(spinsUsed, 4)}/4 круток`,
       reward: 'Ключ: Корона',
       done: keyStatus.wheel,
       summary: 'Крути за сертификатами без повторов. Все купоны останутся в списке.',
@@ -133,8 +137,8 @@ export function MapHub({
               От просьбы отдать отдел до Нового года в Томске
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#c6c0d8] sm:text-base">
-              Семь коротких частей вместо обычной открытки. Пройди их в любом порядке, забери все
-              семь игрушек и наряди ёлку перед тем, как открыть письмо.
+              Семь коротких частей вместо обычной открытки. Пройди их в любом порядке, собери все
+              семь ключей и наряди ёлку (всего на ней 11 игрушек) перед тем, как открыть письмо.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <button
@@ -361,7 +365,7 @@ export function MapHub({
         <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="text-3xl font-semibold text-[#ece8f2]">Семь частей дела</h2>
           <p className="text-xs text-[#9e98b4]">
-            Собери все семь игрушек, чтобы открыть ёлку и письмо
+            Собери все семь ключей, чтобы открыть письмо и повесить все 11 игрушек на ёлку
           </p>
         </div>
 

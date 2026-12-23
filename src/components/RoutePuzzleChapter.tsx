@@ -82,6 +82,7 @@ export function RoutePuzzleChapter({
   const [board, setBoard] = useState<RouteTileState[]>(createInitialRouteBoard);
   const [taps, setTaps] = useState(0);
   const [justSolved, setJustSolved] = useState(false);
+  const [replaying, setReplaying] = useState(false);
   const notifiedSolvedRef = useRef(false);
 
   const evalResult = useMemo(() => evaluateRouteBoard(board), [board]);
@@ -113,6 +114,7 @@ export function RoutePuzzleChapter({
     setBoard(createInitialRouteBoard());
     setTaps(0);
     setJustSolved(false);
+    setReplaying(true);
   };
 
   return (
@@ -207,10 +209,10 @@ export function RoutePuzzleChapter({
         </div>
 
         <p className="mt-4 text-center text-xs text-[#9e98b4]">
-          Подсказка: объезжай камни сверху через Новосибирск.
+          Подсказка: прямой путь перекрыт камнями.
         </p>
 
-        {(evalResult.solved || alreadyWon) && (
+        {(evalResult.solved || (alreadyWon && !replaying)) && (
           <div className="animate-fade-up mx-auto mt-6 flex max-w-xl flex-col items-start justify-between gap-3 rounded-xl border border-[#d9b675]/45 bg-[#221b36] p-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-2.5">
               <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#d9b675]" />

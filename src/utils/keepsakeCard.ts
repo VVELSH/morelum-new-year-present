@@ -1,12 +1,20 @@
-import {ORNAMENTS, TREE_SLOTS} from '../data/questContent';
+import {ASSETS, CERTIFICATES, ORNAMENTS, TREE_SLOTS} from '../data/questContent';
 
 interface KeepsakeInput {
   placedOrnaments: Record<string, string>;
   wishText: string;
-  wonCertificatesCount: number;
-  totalCertificatesCount: number;
+  wonCertificateIds: string[];
   keysCount: number;
   keysTotal: number;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
 
 function wrapText(
@@ -52,9 +60,173 @@ function drawPolygon(
   }
 }
 
-export function downloadKeepsakeCard(input: KeepsakeInput): void {
+function drawOrnamentBadge(
+  ctx: CanvasRenderingContext2D,
+  kind: (typeof ORNAMENTS)[number]['kind'],
+  color: string,
+  px: number,
+  py: number,
+  puppyImg: HTMLImageElement | null,
+  kittenImg: HTMLImageElement | null,
+) {
+  const r = 21;
+
+  if (kind === 'star') {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i * Math.PI) / 5 - Math.PI / 2;
+      const rad = i % 2 === 0 ? 29 : 12.5;
+      const sx = Math.cos(angle) * rad;
+      const sy = Math.sin(angle) * rad;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#e6c886';
+    ctx.fill();
+    ctx.strokeStyle = '#fff3d6';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (kind === 'puppy' || kind === 'kitten') {
+    const img = kind === 'puppy' ? puppyImg : kittenImg;
+    if (img) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(img, px - r, py - r, r * 2, r * 2);
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#d9b675';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      return;
+    }
+  }
+
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = '#ece8f2';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  if (kind === 'emblem') {
+    ctx.fillStyle = '#f2ead9';
+    ctx.fillRect(-3.2, -10.5, 6.4, 21);
+    ctx.fillRect(-10.5, -3.2, 21, 6.4);
+  } else if (kind === 'mandarin') {
+    ctx.save();
+    ctx.translate(5, -15);
+    ctx.rotate(-0.35);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#6d9c63';
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(-5, -5, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 232, 194, 0.45)';
+    ctx.fill();
+  } else if (kind === 'rose') {
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#e8b8c5';
+    ctx.globalAlpha = 0.88;
+    ctx.fill();
+  } else if (kind === 'crown') {
+    drawPolygon(
+      ctx,
+      [[-11, 7], [-11, -6], [-5, 0], [0, -9], [5, 0], [11, -6], [11, 7]],
+      '#2d1e15',
+    );
+  } else if (kind === 'bell') {
+    ctx.beginPath();
+    ctx.moveTo(-9, 6);
+    ctx.lineTo(-7.5, -2.5);
+    ctx.quadraticCurveTo(-7.5, -11, 0, -11);
+    ctx.quadraticCurveTo(7.5, -11, 7.5, -2.5);
+    ctx.lineTo(9, 6);
+    ctx.closePath();
+    ctx.fillStyle = '#f2dfa8';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 8.5, 2.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#2d1e15';
+    ctx.fill();
+  } else if (kind === 'ticket') {
+    ctx.fillStyle = '#f3e6c8';
+    ctx.fillRect(-11, -7.5, 22, 15);
+    ctx.strokeStyle = '#3d5c78';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -2.5);
+    ctx.lineTo(6, -2.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#a63a4b';
+    ctx.beginPath();
+    ctx.moveTo(-6, 2.5);
+    ctx.lineTo(4, 2.5);
+    ctx.stroke();
+  } else if (kind === 'mug') {
+    ctx.fillStyle = '#f2ead9';
+    ctx.fillRect(-7.5, -5, 13, 13);
+    ctx.strokeStyle = '#f2ead9';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(5.5, 1.5, 4.5, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-2.5, -10.5);
+    ctx.lineTo(-2.5, -7.5);
+    ctx.moveTo(2.5, -11.5);
+    ctx.lineTo(2.5, -8);
+    ctx.stroke();
+  } else if (kind === 'vinyl') {
+    ctx.strokeStyle = 'rgba(236, 232, 242, 0.35)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#d9b675';
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => window.setTimeout(resolve, 1200)),
+      ]);
+    } catch {
+      // continue with fallback fonts
+    }
+  }
+
+  const [puppyImg, kittenImg] = await Promise.all([
+    loadImage(ASSETS.puppy),
+    loadImage(ASSETS.kitten),
+  ]);
+
   const W = 1080;
-  const H = 1350;
+  const H = 1420;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -70,7 +242,7 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
   ctx.fillRect(0, 0, W, H);
 
   // Subtle ambient glow behind tree
-  const glow = ctx.createRadialGradient(W / 2, 540, 30, W / 2, 540, 390);
+  const glow = ctx.createRadialGradient(W / 2, 540, 30, W / 2, 540, 400);
   glow.addColorStop(0, 'rgba(217, 182, 117, 0.16)');
   glow.addColorStop(1, 'rgba(217, 182, 117, 0)');
   ctx.fillStyle = glow;
@@ -102,47 +274,43 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#d9b675';
   ctx.font = '500 22px "IBM Plex Mono", monospace';
-  ctx.fillText('АРХИВ EMS · ДИНАСТИЯ · 2026', W / 2, 130);
+  ctx.fillText('АРХИВ EMS · ДИНАСТИЯ · 2026', W / 2, 126);
 
   ctx.fillStyle = '#ece8f2';
   ctx.font = '600 66px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText('С Новым годом, morelum', W / 2, 206);
+  ctx.fillText('С Новым годом, morelum', W / 2, 200);
 
   ctx.fillStyle = '#a8a2bc';
   ctx.font = '400 24px "Manrope", system-ui, sans-serif';
-  ctx.fillText('30 декабря · 06:50 · Томск', W / 2, 252);
+  ctx.fillText('30 декабря · 06:50 · Томск', W / 2, 246);
 
   // Divider line
   ctx.strokeStyle = 'rgba(217, 182, 117, 0.35)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 110, 286);
-  ctx.lineTo(W / 2 + 110, 286);
+  ctx.moveTo(W / 2 - 110, 280);
+  ctx.lineTo(W / 2 + 110, 280);
   ctx.stroke();
 
-  // Draw scaled pine tree centered around (540, 560)
+  // Scaled pine tree
   const scale = 1.42;
   const offsetX = W / 2 - 200 * scale;
-  const offsetY = 310;
+  const offsetY = 304;
   const tx = (x: number) => offsetX + x * scale;
   const ty = (y: number) => offsetY + y * scale;
 
-  // Snow mound
   ctx.fillStyle = 'rgba(232, 228, 244, 0.14)';
   ctx.beginPath();
   ctx.ellipse(tx(200), ty(384), 125 * scale, 19 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Trunk
   ctx.fillStyle = '#3a2822';
   ctx.fillRect(tx(180), ty(340), 40 * scale, 44 * scale);
 
-  // Layers
   drawPolygon(ctx, [[tx(200), ty(46)], [tx(124), ty(148)], [tx(276), ty(148)]], '#1d3a37', '#2c534f');
   drawPolygon(ctx, [[tx(200), ty(104)], [tx(98), ty(236)], [tx(302), ty(236)]], '#183230', '#284c49');
   drawPolygon(ctx, [[tx(200), ty(174)], [tx(72), ty(344)], [tx(328), ty(344)]], '#142b29', '#234542');
 
-  // Warm garland arcs
   const garlandCurves = [
     [148, 134, 200, 158, 252, 136],
     [118, 220, 200, 250, 282, 216],
@@ -159,7 +327,6 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
   }
   ctx.setLineDash([]);
 
-  // Placed ornaments (or soft golden bulbs if slot is empty)
   for (const slot of TREE_SLOTS) {
     const px = tx(slot.x);
     const py = ty(slot.y);
@@ -167,39 +334,7 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
     const orn = ORNAMENTS.find((o) => o.id === ornId);
 
     if (orn) {
-      if (orn.kind === 'star') {
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.beginPath();
-        for (let i = 0; i < 10; i += 1) {
-          const angle = (i * Math.PI) / 5 - Math.PI / 2;
-          const r = i % 2 === 0 ? 28 : 12;
-          const sx = Math.cos(angle) * r;
-          const sy = Math.sin(angle) * r;
-          if (i === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
-        }
-        ctx.closePath();
-        ctx.fillStyle = '#e6c886';
-        ctx.fill();
-        ctx.strokeStyle = '#fff3d6';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      } else {
-        ctx.beginPath();
-        ctx.arc(px, py, 20, 0, Math.PI * 2);
-        ctx.fillStyle = orn.color;
-        ctx.fill();
-        ctx.strokeStyle = '#ece8f2';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(px - 6, py - 6, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 250, 240, 0.35)';
-        ctx.fill();
-      }
+      drawOrnamentBadge(ctx, orn.kind, orn.color, px, py, puppyImg, kittenImg);
     } else {
       ctx.beginPath();
       ctx.arc(px, py, 5, 0, Math.PI * 2);
@@ -209,12 +344,12 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
   }
 
   // Wish block
-  const wishTop = 918;
+  const wishTop = 900;
   ctx.fillStyle = 'rgba(34, 28, 53, 0.85)';
   ctx.strokeStyle = 'rgba(217, 182, 117, 0.35)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(120, wishTop, W - 240, 178, 18);
+  ctx.roundRect(110, wishTop, W - 220, 174, 18);
   ctx.fill();
   ctx.stroke();
 
@@ -227,25 +362,35 @@ export function downloadKeepsakeCard(input: KeepsakeInput): void {
     : 'Чтобы поездок на два города стало меньше, а встреч больше.';
   ctx.fillStyle = '#ece8f2';
   ctx.font = 'italic 500 32px "Cormorant Garamond", Georgia, serif';
-  const lines = wrapText(ctx, wishBody, W - 320).slice(0, 3);
-  lines.forEach((line, i) => {
+  const wishLines = wrapText(ctx, wishBody, W - 300).slice(0, 3);
+  wishLines.forEach((line, i) => {
     ctx.fillText(line, W / 2, wishTop + 92 + i * 38);
   });
 
-  // Stats & signature
+  // Stats & compact list of won certificates
+  const wonCerts = CERTIFICATES.filter((c) => input.wonCertificateIds.includes(c.id));
   ctx.fillStyle = '#a8a2bc';
-  ctx.font = '400 22px "IBM Plex Mono", monospace';
+  ctx.font = '400 20px "IBM Plex Mono", monospace';
   ctx.fillText(
-    `Ключи: ${input.keysCount}/${input.keysTotal}  ·  Сертификаты: ${input.wonCertificatesCount}/${input.totalCertificatesCount}`,
+    `Ключи: ${input.keysCount}/${input.keysTotal}  ·  Сертификаты: ${wonCerts.length}/${CERTIFICATES.length}`,
     W / 2,
-    1168,
+    1132,
   );
 
-  ctx.fillStyle = '#d9b675';
-  ctx.font = 'italic 500 30px "Cormorant Garamond", Georgia, serif';
-  ctx.fillText('С любовью, твой Тоша', W / 2, 1234);
+  if (wonCerts.length > 0) {
+    ctx.fillStyle = '#c9c2da';
+    ctx.font = '400 19px "Manrope", system-ui, sans-serif';
+    const summary = wonCerts.map((c) => c.shortTitle).join(' · ');
+    const certLines = wrapText(ctx, summary, W - 200).slice(0, 2);
+    certLines.forEach((line, i) => {
+      ctx.fillText(line, W / 2, 1178 + i * 28);
+    });
+  }
 
-  // Trigger download
+  ctx.fillStyle = '#d9b675';
+  ctx.font = 'italic 500 32px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText('С любовью, твой Тоша', W / 2, 1300);
+
   const link = document.createElement('a');
   link.download = 'arkhiv-ems-otkrytka-2027.png';
   link.href = canvas.toDataURL('image/png');

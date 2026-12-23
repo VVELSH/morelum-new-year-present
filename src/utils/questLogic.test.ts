@@ -30,7 +30,7 @@ test('password validator accepts September 1, 2026 variants and rejects wrong da
 });
 
 test('countdown computes remaining time for Tomsk UTC+7 arrival accurately', () => {
-  const target = '2026-12-29T06:50:00+07:00';
+  const target = '2026-12-30T06:50:00+07:00';
   const targetMs = new Date(target).getTime();
   const oneDayTwoHours = targetMs - (86400 * 1000 + 2 * 3600 * 1000 + 15 * 60 * 1000 + 30 * 1000);
   const parts = getCountdownParts(target, oneDayTwoHours);

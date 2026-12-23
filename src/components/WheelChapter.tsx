@@ -7,6 +7,7 @@ import {
   pickNextCertificateIndex,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
+import {copyText} from '../utils/clipboard';
 
 const SLICE_COLORS = [
   '#251f3c',
@@ -56,6 +57,7 @@ export function WheelChapter({
   const [spinning, setSpinning] = useState(false);
   const [latestWin, setLatestWin] = useState<CertificateItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyFailedId, setCopyFailedId] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -66,12 +68,33 @@ export function WheelChapter({
     };
   }, []);
 
-  const handleCopyCoupon = (cert: CertificateItem) => {
-    const text = `Тоша, активирую сертификат «${cert.title}» (${cert.code}).`;
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setCopiedId(cert.id);
+  const flashCopyState = (id: string, ok: boolean) => {
+    if (ok) {
+      setCopiedId(id);
+      setCopyFailedId(null);
+    } else {
+      setCopyFailedId(id);
+      setCopiedId(null);
+    }
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1800);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedId(null);
+      setCopyFailedId(null);
+    }, 1800);
+  };
+
+  const handleCopyCoupon = async (cert: CertificateItem) => {
+    const text = `Тоша, активирую сертификат «${cert.title}» (${cert.code}).`;
+    const ok = await copyText(text);
+    flashCopyState(cert.id, ok);
+  };
+
+  const handleCopyAllCoupons = async () => {
+    const won = CERTIFICATES.filter((c) => wonIds.includes(c.id));
+    if (won.length === 0) return;
+    const lines = won.map((c) => `• ${c.code}: ${c.title}${usedIds.includes(c.id) ? ' (использовано)' : ''}`);
+    const ok = await copyText(`Мои сертификаты из «Архива EMS»:\n${lines.join('\n')}`);
+    flashCopyState('__all__', ok);
   };
 
   const allCollected = wonIds.length >= CERTIFICATES.length;
@@ -183,7 +206,7 @@ export function WheelChapter({
                         x={textPos.x}
                         y={textPos.y}
                         fill={isWon ? '#d9b675' : '#ece8f2'}
-                        fontSize="11"
+                        fontSize="11.5"
                         fontFamily="Manrope, sans-serif"
                         fontWeight="600"
                         textAnchor="middle"
@@ -246,9 +269,25 @@ export function WheelChapter({
                 Сохраняются в браузере. Можно отмечать использованные.
               </p>
             </div>
-            <span className="font-mono text-xs text-[#d9b675]">
-              {wonIds.length}/{CERTIFICATES.length}
-            </span>
+            <div className="flex flex-col items-end gap-1.5">
+              <span className="font-mono text-xs text-[#d9b675]">
+                {wonIds.length}/{CERTIFICATES.length}
+              </span>
+              {wonIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleCopyAllCoupons}
+                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2] whitespace-nowrap"
+                >
+                  <Copy aria-hidden="true" className="h-3 w-3" />
+                  {copiedId === '__all__'
+                    ? 'Скопированы'
+                    : copyFailedId === '__all__'
+                      ? 'Не вышло'
+                      : 'Скопировать все'}
+                </button>
+              )}
+            </div>
           </div>
 
           {wonIds.length === 0 ? (
@@ -284,7 +323,11 @@ export function WheelChapter({
                         className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2] whitespace-nowrap"
                       >
                         <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-                        {copiedId === cert.id ? 'Скопировано' : 'Скопировать'}
+                        {copiedId === cert.id
+                          ? 'Скопировано'
+                          : copyFailedId === cert.id
+                            ? 'Не вышло'
+                            : 'Скопировать'}
                       </button>
                       <button
                         type="button"

@@ -15,7 +15,15 @@ export function EnvelopesChapter({
 }: EnvelopesChapterProps) {
   const [activeEnvelope, setActiveEnvelope] = useState<EnvelopeItem | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
+
+  const closeModal = () => {
+    setActiveEnvelope(null);
+    window.requestAnimationFrame(() => {
+      lastTriggerRef.current?.focus();
+    });
+  };
 
   useEffect(() => {
     if (!activeEnvelope) return;
@@ -24,14 +32,15 @@ export function EnvelopesChapter({
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setActiveEnvelope(null);
+        closeModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeEnvelope]);
 
-  const handleSelect = (item: EnvelopeItem) => {
+  const handleSelect = (item: EnvelopeItem, trigger?: HTMLButtonElement | null) => {
+    if (trigger) lastTriggerRef.current = trigger;
     setActiveEnvelope(item);
     onOpenEnvelope(item.id);
   };
@@ -71,7 +80,7 @@ export function EnvelopesChapter({
             <button
               key={env.id}
               type="button"
-              onClick={() => handleSelect(env)}
+              onClick={(e) => handleSelect(env, e.currentTarget)}
               className={`surface-card group relative flex min-h-[196px] flex-col justify-between overflow-hidden rounded-2xl p-6 text-left transition-colors ${
                 isOpen
                   ? 'border-[#d9b675]/35 bg-[#1b172c] hover:border-[#d9b675]/60'
@@ -135,7 +144,7 @@ export function EnvelopesChapter({
           aria-modal="true"
           aria-labelledby="envelope-dialog-title"
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4"
-          onClick={() => setActiveEnvelope(null)}
+          onClick={closeModal}
         >
           <article
             ref={dialogRef}
@@ -144,7 +153,7 @@ export function EnvelopesChapter({
           >
             <button
               type="button"
-              onClick={() => setActiveEnvelope(null)}
+              onClick={closeModal}
               aria-label="Закрыть конверт"
               className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-[#a8a2bc] transition-colors hover:text-[#ece8f2]"
             >
@@ -178,7 +187,7 @@ export function EnvelopesChapter({
             <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setActiveEnvelope(null)}
+                onClick={closeModal}
                 className="min-h-[42px] rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
               >
                 К списку конвертов
@@ -187,6 +196,33 @@ export function EnvelopesChapter({
               {(() => {
                 const idx = ENVELOPES.findIndex((e) => e.id === activeEnvelope.id);
                 const next = ENVELOPES[idx + 1];
+                if (allDone) {
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {next && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(next)}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+                        >
+                          Следующий
+                          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveEnvelope(null);
+                          onNextChapter();
+                        }}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+                      >
+                        К аркаде
+                        <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                }
                 if (next) {
                   return (
                     <button
@@ -199,19 +235,7 @@ export function EnvelopesChapter({
                     </button>
                   );
                 }
-                return allDone ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveEnvelope(null);
-                      onNextChapter();
-                    }}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
-                  >
-                    К аркаде
-                    <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                  </button>
-                ) : null;
+                return null;
               })()}
             </div>
           </article>

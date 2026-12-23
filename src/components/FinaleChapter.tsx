@@ -1,15 +1,16 @@
 import {type FormEvent, useEffect, useRef, useState} from 'react';
 import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download} from 'lucide-react';
 import {
+  ARRIVAL_ISO_TOMSK,
   ASSETS,
-  CERTIFICATES,
   LETTER_PARAGRAPHS,
   ORNAMENTS,
   type OrnamentDef,
   TREE_SLOTS,
 } from '../data/questContent';
-import {type ChapterId, type KeyStatus} from '../utils/questLogic';
+import {type ChapterId, type KeyStatus, getCountdownParts} from '../utils/questLogic';
 import {downloadKeepsakeCard} from '../utils/keepsakeCard';
+import {copyText} from '../utils/clipboard';
 
 const MIN_ORNAMENTS_FOR_LETTER = 3;
 
@@ -132,7 +133,7 @@ interface FinaleChapterProps {
   keyStatus: KeyStatus;
   placedOrnaments: Record<string, string>;
   wishText: string;
-  wonCertificatesCount: number;
+  wonCertificateIds: string[];
   onPlaceOrnament: (slotId: string, ornamentId: string) => void;
   onAutoDecorate: (placements: Record<string, string>) => void;
   onClearTree: () => void;
@@ -145,7 +146,7 @@ export function FinaleChapter({
   keyStatus,
   placedOrnaments,
   wishText,
-  wonCertificatesCount,
+  wonCertificateIds,
   onPlaceOrnament,
   onAutoDecorate,
   onClearTree,
@@ -156,9 +157,11 @@ export function FinaleChapter({
   const [selectedOrnamentId, setSelectedOrnamentId] = useState<string | null>(null);
   const [draftWish, setDraftWish] = useState(wishText);
   const [wishSavedNotice, setWishSavedNotice] = useState(false);
-  const [wishCopied, setWishCopied] = useState(false);
+  const [wishCopyStatus, setWishCopyStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
   const [cardSaved, setCardSaved] = useState(false);
+  const [cardGenerating, setCardGenerating] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
+  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   useEffect(() => {
     return () => {
@@ -192,25 +195,30 @@ export function FinaleChapter({
     onFireworks();
   };
 
-  const handleCopyWish = () => {
+  const handleCopyWish = async () => {
     if (!wishText) return;
-    navigator.clipboard?.writeText(`Тоша, моё желание на 2027 год: «${wishText}»`).catch(() => {});
-    setWishCopied(true);
+    const ok = await copyText(`Тоша, моё желание на 2027 год: «${wishText}»`);
+    setWishCopyStatus(ok ? 'ok' : 'fail');
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(() => setWishCopied(false), 1800);
+    copyTimerRef.current = window.setTimeout(() => setWishCopyStatus('idle'), 1800);
   };
 
-  const handleDownloadCard = () => {
-    downloadKeepsakeCard({
-      placedOrnaments,
-      wishText,
-      wonCertificatesCount,
-      totalCertificatesCount: CERTIFICATES.length,
-      keysCount: keyStatus.count,
-      keysTotal: keyStatus.total,
-    });
-    setCardSaved(true);
-    window.setTimeout(() => setCardSaved(false), 2200);
+  const handleDownloadCard = async () => {
+    if (cardGenerating) return;
+    setCardGenerating(true);
+    try {
+      await downloadKeepsakeCard({
+        placedOrnaments,
+        wishText,
+        wonCertificateIds,
+        keysCount: keyStatus.count,
+        keysTotal: keyStatus.total,
+      });
+      setCardSaved(true);
+      window.setTimeout(() => setCardSaved(false), 2200);
+    } finally {
+      setCardGenerating(false);
+    }
   };
 
   const handleSaveWish = (e: FormEvent) => {
@@ -266,10 +274,15 @@ export function FinaleChapter({
           <button
             type="button"
             onClick={handleDownloadCard}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 whitespace-nowrap"
+            disabled={cardGenerating}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 disabled:opacity-60 whitespace-nowrap"
           >
             <Download aria-hidden="true" className="h-4 w-4" />
-            {cardSaved ? 'Открытка скачана' : 'Сохранить открытку'}
+            {cardGenerating
+              ? 'Собираю...'
+              : cardSaved
+                ? 'Открытка скачана'
+                : 'Сохранить открытку'}
           </button>
           <button
             type="button"
@@ -430,7 +443,11 @@ export function FinaleChapter({
                   className="mt-2.5 inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2]"
                 >
                   <Copy aria-hidden="true" className="h-3 w-3" />
-                  {wishCopied ? 'Скопировано для Тоши' : 'Скопировать для Тоши'}
+                  {wishCopyStatus === 'ok'
+                    ? 'Скопировано для Тоши'
+                    : wishCopyStatus === 'fail'
+                      ? 'Не вышло скопировать'
+                      : 'Скопировать для Тоши'}
                 </button>
               </div>
             )}
@@ -555,9 +572,15 @@ export function FinaleChapter({
 
         {letterUnlocked ? (
           <div className="space-y-4 text-[15px] leading-[1.78] text-[#dfd9ec] sm:text-base">
-            {LETTER_PARAGRAPHS.map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
+            {LETTER_PARAGRAPHS.map((paragraph, index) => {
+              const text = arrivalPassed
+                ? paragraph.replace(
+                    'и сейчас считаю часы до 30 декабря, до 06:50 утра.',
+                    'и рад, что наша четвёртая встреча в Томске уже наступила.',
+                  )
+                : paragraph;
+              return <p key={index}>{text}</p>;
+            })}
           </div>
         ) : (
           <div className="rounded-xl border border-white/10 bg-[#141122] p-6 text-center">

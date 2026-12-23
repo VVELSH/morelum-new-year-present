@@ -426,12 +426,22 @@ export function ArcadeChapter({
             }
 
             if (outcome.gameOver) {
+              if (allergyTimerRef.current !== null) {
+                window.clearTimeout(allergyTimerRef.current);
+                allergyTimerRef.current = null;
+              }
+              setAllergyFlash(false);
               gameStateRef.current = 'GAME_OVER';
               setGameState('GAME_OVER');
               onFinishRef.current(outcome.nextScore, false);
               continue;
             }
             if (outcome.wonNow) {
+              if (allergyTimerRef.current !== null) {
+                window.clearTimeout(allergyTimerRef.current);
+                allergyTimerRef.current = null;
+              }
+              setAllergyFlash(false);
               soundEngine.playChime('success');
               gameStateRef.current = 'VICTORY';
               setGameState('VICTORY');
@@ -586,8 +596,8 @@ export function ArcadeChapter({
                 Поймай подарки к встрече
               </h2>
               <p className="mt-2 max-w-md text-xs leading-relaxed text-[#c6c0d8] sm:text-sm">
-                Управляй стрелками, мышью, пальцем по полю или кнопками снизу. Собери{' '}
-                {ARCADE_TARGET_SCORE} очков, чтобы получить игрушку «Мандарин в инее».
+                Управляй стрелками, мышью или пальцем по полю. Собери {ARCADE_TARGET_SCORE} очков,
+                чтобы получить игрушку «Мандарин в инее».
               </p>
               <button
                 type="button"
@@ -672,7 +682,8 @@ export function ArcadeChapter({
               onPointerDown={() => (keysRef.current.left = true)}
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
-              className="flex h-11 flex-1 items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
+              onPointerCancel={() => (keysRef.current.left = false)}
+              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
             >
               <ArrowLeft aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -682,7 +693,8 @@ export function ArcadeChapter({
               onPointerDown={() => (keysRef.current.right = true)}
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
-              className="flex h-11 flex-1 items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
+              onPointerCancel={() => (keysRef.current.right = false)}
+              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
             >
               <ArrowRight aria-hidden="true" className="h-5 w-5" />
             </button>
