@@ -109,30 +109,34 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
           <p className="mt-2 text-sm leading-relaxed text-[#dfd9ec]">{card.note}</p>
         </div>
 
-        {!scratched && (
-          <canvas
-            ref={canvasRef}
-            width={340}
-            height={160}
-            aria-label={`Защитный слой для ${card.label}`}
-            onPointerDown={(e) => {
-              drawingRef.current = true;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              scratchAt(e.clientX, e.clientY);
-            }}
-            onPointerMove={(e) => {
-              if (!drawingRef.current) return;
-              scratchAt(e.clientX, e.clientY);
-            }}
-            onPointerUp={() => {
-              drawingRef.current = false;
-            }}
-            onPointerCancel={() => {
-              drawingRef.current = false;
-            }}
-            className="absolute inset-0 h-full w-full cursor-crosshair touch-none rounded-xl"
-          />
-        )}
+        <canvas
+          ref={canvasRef}
+          width={340}
+          height={160}
+          aria-hidden={scratched}
+          aria-label={`Защитный слой для ${card.label}`}
+          onPointerDown={(e) => {
+            if (scratched) return;
+            drawingRef.current = true;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            scratchAt(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (!drawingRef.current || scratched) return;
+            scratchAt(e.clientX, e.clientY);
+          }}
+          onPointerUp={() => {
+            drawingRef.current = false;
+          }}
+          onPointerCancel={() => {
+            drawingRef.current = false;
+          }}
+          className={`absolute inset-0 h-full w-full rounded-xl transition-opacity duration-300 ease-out ${
+            scratched
+              ? 'pointer-events-none opacity-0'
+              : 'cursor-crosshair touch-none opacity-100'
+          }`}
+        />
       </div>
     </div>
   );

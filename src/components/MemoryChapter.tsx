@@ -4,7 +4,8 @@ import {
   Check,
   Disc3,
   HeartPulse,
-  PenTool,
+  MapPin,
+  MessageCircle,
   RotateCcw,
   Shield,
   Ticket,
@@ -37,20 +38,14 @@ function PairIcon({pair}: {pair: MemoryPairDef}) {
   if (pair.id === 'had') {
     return <Shield aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
-  if (pair.id === 'mandarin') {
-    return (
-      <svg viewBox="0 0 36 36" className="h-9 w-9 sm:h-10 sm:w-10" aria-hidden="true">
-        <circle cx="18" cy="20" r="12" fill="#d98a3f" />
-        <ellipse cx="22" cy="7" rx="5" ry="2.6" fill="#638e59" transform="rotate(-22 22 7)" />
-        <circle cx="14" cy="16" r="2.6" fill="rgba(255,232,196,0.45)" />
-      </svg>
-    );
+  if (pair.id === 'discord') {
+    return <MessageCircle aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+  }
+  if (pair.id === 'nsk') {
+    return <MapPin aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
   if (pair.id === 'vinyl') {
     return <Disc3 aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: '#9db1d9'}} />;
-  }
-  if (pair.id === 'drawing') {
-    return <PenTool aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: '#9cc0e6'}} />;
   }
   return <Ticket aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
 }

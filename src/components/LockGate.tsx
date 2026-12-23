@@ -103,7 +103,7 @@ export function LockGate({onUnlock}: LockGateProps) {
           </button>
           {showHint && (
             <p className="mt-2 text-xs leading-relaxed text-[#d9b675]/90">
-              Первый день осени 2026 года. Тот самый месяц, когда ты 27 раз включала «Моё имя».
+              Первый день осени 2026 года. Тот самый день, с которого мы вместе.
             </p>
           )}
         </div>

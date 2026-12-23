@@ -278,6 +278,11 @@ export default function App() {
     setProgress((prev) => ({...prev, placedOrnaments: {}}));
   };
 
+  const handleAutoDecorate = (placements: Record<string, string>) => {
+    soundEngine.playChime('success');
+    setProgress((prev) => ({...prev, placedOrnaments: placements}));
+  };
+
   const handleSaveWish = (wish: string) => {
     setProgress((prev) => ({...prev, wishText: wish}));
   };
@@ -324,18 +329,30 @@ export default function App() {
           <nav aria-label="Разделы квеста" className="hidden items-center gap-3.5 lg:flex xl:gap-5">
             {NAV_ITEMS.map((item) => {
               const active = activeChapter === item.id;
+              const done =
+                item.id === 'finale'
+                  ? keyStatus.allCollected
+                  : item.id !== 'map'
+                    ? keyStatus[item.id]
+                    : false;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.id)}
-                  className={`border-b-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 xl:text-sm ${
+                  className={`inline-flex items-center gap-1.5 border-b-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 xl:text-sm ${
                     active
                       ? 'border-[#d9b675] text-[#ece8f2]'
                       : 'border-transparent text-[#a8a2bc] hover:text-[#ece8f2]'
                   }`}
                 >
                   {item.label}
+                  {done && (
+                    <span
+                      aria-label="Пройдено"
+                      className="h-1.5 w-1.5 rounded-full bg-[#d9b675]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -378,20 +395,34 @@ export default function App() {
             className="border-t border-white/10 bg-[#121020] px-4 py-3 lg:hidden"
           >
             <div className="grid grid-cols-3 gap-2">
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigate(item.id)}
-                  className={`min-h-[40px] rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                    activeChapter === item.id
-                      ? 'bg-[#2a2142] text-[#d9b675]'
-                      : 'text-[#c6c0d8] hover:bg-white/5'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {NAV_ITEMS.map((item) => {
+                const done =
+                  item.id === 'finale'
+                    ? keyStatus.allCollected
+                    : item.id !== 'map'
+                      ? keyStatus[item.id]
+                      : false;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(item.id)}
+                    className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                      activeChapter === item.id
+                        ? 'bg-[#2a2142] text-[#d9b675]'
+                        : 'text-[#c6c0d8] hover:bg-white/5'
+                    }`}
+                  >
+                    {item.label}
+                    {done && (
+                      <span
+                        aria-label="Пройдено"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9b675]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </nav>
         )}
@@ -478,7 +509,9 @@ export default function App() {
             keyStatus={keyStatus}
             placedOrnaments={progress.placedOrnaments}
             wishText={progress.wishText}
+            wonCertificatesCount={progress.wonCertificates.length}
             onPlaceOrnament={handlePlaceOrnament}
+            onAutoDecorate={handleAutoDecorate}
             onClearTree={handleClearTree}
             onSaveWish={handleSaveWish}
             onFireworks={triggerFireworks}

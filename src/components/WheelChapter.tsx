@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Check, ArrowRight, RotateCw} from 'lucide-react';
+import {Check, ArrowRight, RotateCw, Copy} from 'lucide-react';
 import {CERTIFICATES, type CertificateItem} from '../data/questContent';
 import {
   WHEEL_REQUIRED_SPINS,
@@ -55,13 +55,24 @@ export function WheelChapter({
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [latestWin, setLatestWin] = useState<CertificateItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  const handleCopyCoupon = (cert: CertificateItem) => {
+    const text = `Тоша, активирую сертификат «${cert.title}» (${cert.code}).`;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(cert.id);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1800);
+  };
 
   const allCollected = wonIds.length >= CERTIFICATES.length;
   const keyUnlocked = spinsUsed >= WHEEL_REQUIRED_SPINS;
@@ -105,14 +116,21 @@ export function WheelChapter({
         </div>
 
         {keyUnlocked && (
-          <button
-            type="button"
-            onClick={onNextChapter}
-            className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
-          >
-            Дальше: мемори
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </button>
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <button
+              type="button"
+              onClick={onNextChapter}
+              className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+            >
+              Дальше: мемори
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </button>
+            {!allCollected && (
+              <p className="text-[11px] text-[#d9b675]/85">
+                Осталось купонов: {CERTIFICATES.length - wonIds.length}. Можно докрутить сейчас или позже.
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -259,18 +277,28 @@ export function WheelChapter({
                         {cert.description}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onToggleUsed(cert.id)}
-                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                        isUsed
-                          ? 'border border-white/15 text-[#c6c0d8] hover:bg-white/5'
-                          : 'border border-[#d9b675]/40 text-[#d9b675] hover:bg-[#d9b675]/10'
-                      }`}
-                    >
-                      <Check aria-hidden="true" className="h-3.5 w-3.5" />
-                      {isUsed ? 'Вернуть' : 'Использовано'}
-                    </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCoupon(cert)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2] whitespace-nowrap"
+                      >
+                        <Copy aria-hidden="true" className="h-3.5 w-3.5" />
+                        {copiedId === cert.id ? 'Скопировано' : 'Скопировать'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onToggleUsed(cert.id)}
+                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                          isUsed
+                            ? 'border border-white/15 text-[#c6c0d8] hover:bg-white/5'
+                            : 'border border-[#d9b675]/40 text-[#d9b675] hover:bg-[#d9b675]/10'
+                        }`}
+                      >
+                        <Check aria-hidden="true" className="h-3.5 w-3.5" />
+                        {isUsed ? 'Вернуть' : 'Использовано'}
+                      </button>
+                    </div>
                   </li>
                 );
               })}

@@ -93,7 +93,7 @@ export function MapHub({
       meta: memoryBestMoves > 0 ? `Рекорд: ${memoryBestMoves} ход.` : '8 пар',
       reward: 'Ключ: Колокольчик',
       done: keyStatus.memory,
-      summary: 'Найди пары символов года: EMS, HAD, мандарин, щенок, котёнок и билет.',
+      summary: 'Найди пары символов года: EMS, HAD, Дискорд, НСК, щенок, котёнок и билет.',
     },
     {
       id: 'route',

@@ -1,13 +1,33 @@
-import {type FormEvent, useState} from 'react';
-import {Sparkles, Lock, RotateCcw, ArrowRight} from 'lucide-react';
+import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download} from 'lucide-react';
 import {
   ASSETS,
+  CERTIFICATES,
   LETTER_PARAGRAPHS,
   ORNAMENTS,
   type OrnamentDef,
   TREE_SLOTS,
 } from '../data/questContent';
 import {type ChapterId, type KeyStatus} from '../utils/questLogic';
+import {downloadKeepsakeCard} from '../utils/keepsakeCard';
+
+const MIN_ORNAMENTS_FOR_LETTER = 3;
+
+const GARLAND_BULBS: Array<{x: number; y: number; color: string}> = [
+  {x: 164, y: 141, color: '#f3d48c'},
+  {x: 200, y: 148, color: '#e89ba6'},
+  {x: 236, y: 141, color: '#f3d48c'},
+  {x: 138, y: 226, color: '#e89ba6'},
+  {x: 170, y: 236, color: '#f3d48c'},
+  {x: 202, y: 238, color: '#9cc0e6'},
+  {x: 234, y: 234, color: '#f3d48c'},
+  {x: 264, y: 224, color: '#e89ba6'},
+  {x: 122, y: 318, color: '#f3d48c'},
+  {x: 158, y: 326, color: '#9cc0e6'},
+  {x: 200, y: 330, color: '#e89ba6'},
+  {x: 242, y: 325, color: '#f3d48c'},
+  {x: 280, y: 314, color: '#9cc0e6'},
+];
 
 interface OrnamentGraphicProps {
   ornament: OrnamentDef;
@@ -112,7 +132,9 @@ interface FinaleChapterProps {
   keyStatus: KeyStatus;
   placedOrnaments: Record<string, string>;
   wishText: string;
+  wonCertificatesCount: number;
   onPlaceOrnament: (slotId: string, ornamentId: string) => void;
+  onAutoDecorate: (placements: Record<string, string>) => void;
   onClearTree: () => void;
   onSaveWish: (wish: string) => void;
   onFireworks: () => void;
@@ -123,7 +145,9 @@ export function FinaleChapter({
   keyStatus,
   placedOrnaments,
   wishText,
+  wonCertificatesCount,
   onPlaceOrnament,
+  onAutoDecorate,
   onClearTree,
   onSaveWish,
   onFireworks,
@@ -132,6 +156,15 @@ export function FinaleChapter({
   const [selectedOrnamentId, setSelectedOrnamentId] = useState<string | null>(null);
   const [draftWish, setDraftWish] = useState(wishText);
   const [wishSavedNotice, setWishSavedNotice] = useState(false);
+  const [wishCopied, setWishCopied] = useState(false);
+  const [cardSaved, setCardSaved] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const isOrnamentUnlocked = (orn: OrnamentDef): boolean => {
     if (!orn.requiredKey) return true;
@@ -139,6 +172,46 @@ export function FinaleChapter({
   };
 
   const placedIds = new Set(Object.values(placedOrnaments));
+  const placedCount = Object.keys(placedOrnaments).length;
+  const lightsOn = placedCount >= MIN_ORNAMENTS_FOR_LETTER;
+  const letterUnlocked = keyStatus.allCollected && lightsOn;
+
+  const handleAutoDecorate = () => {
+    const unlocked = ORNAMENTS.filter(isOrnamentUnlocked);
+    const nextMap: Record<string, string> = {};
+    const star = unlocked.find((o) => o.kind === 'star');
+    const rest = unlocked.filter((o) => o.id !== star?.id);
+    if (star) {
+      nextMap.top = star.id;
+    }
+    const bodySlots = TREE_SLOTS.filter((s) => !s.isTop);
+    rest.forEach((orn, i) => {
+      if (bodySlots[i]) nextMap[bodySlots[i].id] = orn.id;
+    });
+    onAutoDecorate(nextMap);
+    onFireworks();
+  };
+
+  const handleCopyWish = () => {
+    if (!wishText) return;
+    navigator.clipboard?.writeText(`Тоша, моё желание на 2027 год: «${wishText}»`).catch(() => {});
+    setWishCopied(true);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setWishCopied(false), 1800);
+  };
+
+  const handleDownloadCard = () => {
+    downloadKeepsakeCard({
+      placedOrnaments,
+      wishText,
+      wonCertificatesCount,
+      totalCertificatesCount: CERTIFICATES.length,
+      keysCount: keyStatus.count,
+      keysTotal: keyStatus.total,
+    });
+    setCardSaved(true);
+    window.setTimeout(() => setCardSaved(false), 2200);
+  };
 
   const handleSaveWish = (e: FormEvent) => {
     e.preventDefault();
@@ -189,14 +262,24 @@ export function FinaleChapter({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onFireworks}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
-        >
-          <Sparkles aria-hidden="true" className="h-4 w-4" />
-          Запустить салют
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadCard}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 whitespace-nowrap"
+          >
+            <Download aria-hidden="true" className="h-4 w-4" />
+            {cardSaved ? 'Открытка скачана' : 'Сохранить открытку'}
+          </button>
+          <button
+            type="button"
+            onClick={onFireworks}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+          >
+            <Sparkles aria-hidden="true" className="h-4 w-4" />
+            Запустить салют
+          </button>
+        </div>
       </div>
 
       {!keyStatus.allCollected && (
@@ -260,7 +343,7 @@ export function FinaleChapter({
                 stroke="#d9b675"
                 strokeWidth="1.6"
                 strokeDasharray="4 7"
-                opacity="0.7"
+                opacity={lightsOn ? 0.95 : 0.45}
               />
               <path
                 d="M118 220 Q200 250 282 216"
@@ -268,7 +351,7 @@ export function FinaleChapter({
                 stroke="#d9b675"
                 strokeWidth="1.8"
                 strokeDasharray="4 8"
-                opacity="0.75"
+                opacity={lightsOn ? 0.95 : 0.45}
               />
               <path
                 d="M96 310 Q200 342 304 304"
@@ -276,8 +359,15 @@ export function FinaleChapter({
                 stroke="#d9b675"
                 strokeWidth="2"
                 strokeDasharray="4 9"
-                opacity="0.75"
+                opacity={lightsOn ? 0.95 : 0.45}
               />
+              {lightsOn &&
+                GARLAND_BULBS.map((bulb, i) => (
+                  <g key={i}>
+                    <circle cx={bulb.x} cy={bulb.y} r="6.5" fill={bulb.color} opacity="0.24" />
+                    <circle cx={bulb.x} cy={bulb.y} r="2.7" fill={bulb.color} />
+                  </g>
+                ))}
 
               {/* Ornament slots */}
               {TREE_SLOTS.map((slot) => {
@@ -334,6 +424,14 @@ export function FinaleChapter({
                   Желание на 2027 год
                 </p>
                 <p className="mt-1 text-sm italic text-[#ece8f2]">«{wishText}»</p>
+                <button
+                  type="button"
+                  onClick={handleCopyWish}
+                  className="mt-2.5 inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2]"
+                >
+                  <Copy aria-hidden="true" className="h-3 w-3" />
+                  {wishCopied ? 'Скопировано для Тоши' : 'Скопировать для Тоши'}
+                </button>
               </div>
             )}
           </div>
@@ -342,18 +440,28 @@ export function FinaleChapter({
         <div className="flex flex-col gap-5 lg:col-span-5">
           {/* Ornament tray */}
           <div className="surface-card rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-2xl font-semibold text-[#ece8f2]">Коробка с игрушками</h2>
-              {Object.keys(placedOrnaments).length > 0 && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={onClearTree}
-                  className="inline-flex min-h-[32px] items-center gap-1 text-xs text-[#9e98b4] hover:text-[#ece8f2]"
+                  onClick={handleAutoDecorate}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#d9b675]/35 px-2.5 text-xs font-medium text-[#d9b675] hover:bg-[#d9b675]/10"
                 >
-                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                  Снять все
+                  <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
+                  Нарядить
                 </button>
-              )}
+                {placedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearTree}
+                    className="inline-flex min-h-[32px] items-center gap-1 text-xs text-[#9e98b4] hover:text-[#ece8f2]"
+                  >
+                    <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                    Снять
+                  </button>
+                )}
+              </div>
             </div>
             <p className="mt-1 text-xs text-[#a8a2bc]">
               Нажми на игрушку, потом на кружок на ёлке.
@@ -377,6 +485,8 @@ export function FinaleChapter({
                     }}
                     onClick={() => setSelectedOrnamentId(selected ? null : orn.id)}
                     className={`flex min-h-[60px] items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
+                      orn.kind === 'star' ? 'col-span-2 justify-center' : ''
+                    } ${
                       !unlocked
                         ? 'cursor-not-allowed border-white/8 bg-[#12101e] opacity-45'
                         : selected
@@ -443,7 +553,7 @@ export function FinaleChapter({
         </h2>
         <div className="my-6 h-px bg-white/10" />
 
-        {keyStatus.allCollected ? (
+        {letterUnlocked ? (
           <div className="space-y-4 text-[15px] leading-[1.78] text-[#dfd9ec] sm:text-base">
             {LETTER_PARAGRAPHS.map((paragraph, index) => (
               <p key={index}>{paragraph}</p>
@@ -452,9 +562,28 @@ export function FinaleChapter({
         ) : (
           <div className="rounded-xl border border-white/10 bg-[#141122] p-6 text-center">
             <Lock aria-hidden="true" className="mx-auto h-5 w-5 text-[#d9b675]" />
-            <p className="mt-3 text-sm leading-relaxed text-[#b8b2ca]">
-              Письмо откроется, когда соберёшь все семь ключей (сейчас {keyStatus.count} из {keyStatus.total}).
-            </p>
+            {!keyStatus.allCollected ? (
+              <p className="mt-3 text-sm leading-relaxed text-[#b8b2ca]">
+                Письмо откроется, когда соберёшь все семь ключей (сейчас {keyStatus.count} из{' '}
+                {keyStatus.total}) и повесишь хотя бы {MIN_ORNAMENTS_FOR_LETTER} игрушки на ёлку.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                <p className="text-sm leading-relaxed text-[#b8b2ca]">
+                  Все семь ключей собраны. Повесь на ёлку хотя бы {MIN_ORNAMENTS_FOR_LETTER} игрушки
+                  (сейчас {placedCount} из {MIN_ORNAMENTS_FOR_LETTER}), чтобы зажглись гирлянды и
+                  открылось письмо.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAutoDecorate}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+                >
+                  <Wand2 aria-hidden="true" className="h-4 w-4" />
+                  Нарядить ёлку красиво
+                </button>
+              </div>
+            )}
           </div>
         )}
       </article>

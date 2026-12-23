@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Check, MailOpen, Mail, X, ArrowRight} from 'lucide-react';
 import {ENVELOPES, type EnvelopeItem} from '../data/questContent';
 
@@ -14,7 +14,22 @@ export function EnvelopesChapter({
   onNextChapter,
 }: EnvelopesChapterProps) {
   const [activeEnvelope, setActiveEnvelope] = useState<EnvelopeItem | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
+
+  useEffect(() => {
+    if (!activeEnvelope) return;
+    if (dialogRef.current) {
+      dialogRef.current.scrollTop = 0;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveEnvelope(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeEnvelope]);
 
   const handleSelect = (item: EnvelopeItem) => {
     setActiveEnvelope(item);
@@ -123,6 +138,7 @@ export function EnvelopesChapter({
           onClick={() => setActiveEnvelope(null)}
         >
           <article
+            ref={dialogRef}
             onClick={(e) => e.stopPropagation()}
             className="surface-elevated animate-envelope-pop relative max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl p-6 shadow-2xl sm:p-9"
           >
