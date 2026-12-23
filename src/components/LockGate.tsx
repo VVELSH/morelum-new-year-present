@@ -27,19 +27,7 @@ export function LockGate({onUnlock}: LockGateProps) {
   };
 
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden px-4 py-12">
-      <img
-        src={ASSETS.backdrop}
-        alt=""
-        referrerPolicy="no-referrer"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0e1320]/70 via-[#0e1320]/82 to-[#0e1320]"
-      />
-
+    <main className="relative z-20 flex min-h-screen w-full items-center justify-center px-4 py-12">
       <section
         className={`surface-card relative z-20 w-full max-w-md rounded-2xl p-7 shadow-2xl shadow-black/40 sm:p-9 ${
           shaking ? 'animate-shake' : 'animate-fade-up'

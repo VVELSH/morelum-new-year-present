@@ -16,7 +16,7 @@ import {
   sanitizeProgress,
 } from './utils/questLogic';
 import {soundEngine} from './utils/soundEngine';
-import {SnowAndFireworks} from './components/SnowAndFireworks';
+import {ParallaxBackdrop, SnowAndFireworks} from './components/SnowAndFireworks';
 import {LockGate} from './components/LockGate';
 import {MapHub} from './components/MapHub';
 import {EnvelopesChapter} from './components/EnvelopesChapter';
@@ -216,18 +216,19 @@ export default function App() {
   if (!progress.unlocked) {
     return (
       <>
-        <SnowAndFireworks fireworkSignal={fireworkSignal} />
+        <ParallaxBackdrop />
         <LockGate onUnlock={handleUnlock} />
+        <SnowAndFireworks fireworkSignal={fireworkSignal} />
       </>
     );
   }
 
   return (
     <div className="relative min-h-screen">
-      <SnowAndFireworks fireworkSignal={fireworkSignal} />
+      <ParallaxBackdrop />
 
       {/* Strict 3-zone top bar */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0e1320]/96">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0e1320]/94">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
           <button
             type="button"
@@ -375,11 +376,13 @@ export default function App() {
         )}
       </main>
 
+      <SnowAndFireworks fireworkSignal={fireworkSignal} />
+
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-up fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-sm font-medium text-[#ece8f2] shadow-xl shadow-black/40 whitespace-nowrap"
+          className="animate-fade-up fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-sm font-medium text-[#ece8f2] shadow-xl shadow-black/40 whitespace-nowrap"
         >
           {toast}
         </div>

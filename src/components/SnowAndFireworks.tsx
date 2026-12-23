@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react';
+import {ASSETS} from '../data/questContent';
 
 interface FireworkParticle {
   x: number;
@@ -17,17 +18,161 @@ interface SnowAndFireworksProps {
 
 const FIREWORK_COLORS = ['#d9b675', '#c85a6a', '#b6a4d9', '#f2e4c2', '#e08d6d'];
 
-// Two lightweight grouped layers instead of dozens of individually animated GPU layers.
-const SNOW_LAYER_A = [
-  [8, 12, 2.5], [22, 34, 2], [37, 18, 3], [52, 46, 2], [68, 14, 2.5], [84, 38, 2],
-  [14, 72, 2.5], [44, 82, 2], [76, 68, 3], [92, 86, 2],
+// Deterministic snowflake coordinates [left%, top%, sizePx, opacity]
+const FLAKES_FAR: ReadonlyArray<readonly [number, number, number, number]> = [
+  [5, 8, 2, 0.35], [14, 24, 1.8, 0.3], [23, 52, 2.2, 0.34], [31, 14, 1.8, 0.28],
+  [39, 76, 2, 0.32], [47, 36, 1.8, 0.3], [56, 62, 2.2, 0.36], [64, 18, 2, 0.3],
+  [72, 84, 1.8, 0.28], [81, 44, 2.2, 0.34], [89, 12, 2, 0.32], [95, 68, 1.8, 0.3],
+  [18, 90, 2, 0.28], [51, 6, 1.8, 0.3], [77, 28, 2, 0.32], [62, 92, 1.8, 0.3],
 ];
 
-const SNOW_LAYER_B = [
-  [12, 28, 2], [30, 56, 2.5], [48, 22, 2], [62, 74, 2], [78, 30, 2.5], [90, 54, 2],
-  [24, 90, 2], [58, 8, 2],
+const FLAKES_MID: ReadonlyArray<readonly [number, number, number, number]> = [
+  [8, 16, 2.8, 0.48], [20, 64, 2.6, 0.45], [34, 30, 3, 0.5], [45, 80, 2.6, 0.44],
+  [58, 10, 2.8, 0.48], [69, 48, 3, 0.5], [82, 20, 2.6, 0.45], [91, 74, 2.8, 0.48],
+  [12, 42, 2.5, 0.42], [41, 54, 2.8, 0.46], [74, 6, 2.6, 0.44], [28, 94, 2.8, 0.46],
 ];
 
+const FLAKES_NEAR: ReadonlyArray<readonly [number, number, number, number]> = [
+  [11, 22, 3.8, 0.62], [29, 72, 3.5, 0.58], [49, 16, 4, 0.65], [66, 58, 3.6, 0.6],
+  [86, 34, 3.8, 0.62], [19, 86, 3.5, 0.55], [79, 88, 3.8, 0.58],
+];
+
+function SnowTile({
+  flakes,
+}: {
+  flakes: ReadonlyArray<readonly [number, number, number, number]>;
+}) {
+  return (
+    <div className="relative h-screen w-full shrink-0">
+      {flakes.map(([left, top, size, opacity], idx) => (
+        <span
+          key={idx}
+          style={{
+            left: `${left}%`,
+            top: `${top}%`,
+            width: `${size}px`,
+            height: `${size}px`,
+            opacity,
+          }}
+          className="absolute rounded-full bg-[#f0ecf8]"
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Mouse-reactive parallax winter backdrop behind the UI (`z-0`).
+ * Uses direct DOM transform updates via a self-stopping lerp loop for 60fps smoothness.
+ */
+export function ParallaxBackdrop() {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const glowRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let rafId: number | null = null;
+
+    const tick = () => {
+      curX += (targetX - curX) * 0.08;
+      curY += (targetY - curY) * 0.08;
+
+      if (layerRef.current) {
+        layerRef.current.style.transform = `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) scale(1.06)`;
+      }
+      if (glowRef.current) {
+        glowRef.current.style.transform = `translate3d(${(curX * -1.4).toFixed(2)}px, ${(curY * -1.4).toFixed(2)}px, 0)`;
+      }
+
+      if (Math.abs(targetX - curX) > 0.08 || Math.abs(targetY - curY) > 0.08) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
+    };
+
+    const schedule = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
+      const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5;
+      targetX = nx * -28;
+      targetY = ny * -22;
+      schedule();
+    };
+
+    const onMouseLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      schedule();
+    };
+
+    window.addEventListener('pointermove', onPointerMove, {passive: true});
+    document.addEventListener('mouseleave', onMouseLeave);
+
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', onMouseLeave);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0e1320]"
+    >
+      <div
+        ref={layerRef}
+        style={{transform: 'translate3d(0px, 0px, 0) scale(1.06)'}}
+        className="absolute inset-0 will-change-transform"
+      >
+        <img
+          src={ASSETS.backdrop}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover opacity-55"
+        />
+      </div>
+
+      {/* Subtle opposing depth glow that drifts with mouse */}
+      <div
+        ref={glowRef}
+        className="absolute inset-[-10%] will-change-transform"
+        style={{
+          background:
+            'radial-gradient(ellipse 55% 42% at 24% 14%, rgba(114, 86, 160, 0.24), transparent 65%), radial-gradient(ellipse 48% 38% at 80% 78%, rgba(166, 58, 75, 0.16), transparent 65%)',
+        }}
+      />
+
+      {/* Contrast veil keeping text sharp everywhere */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(14, 19, 32, 0.56) 0%, rgba(14, 19, 32, 0.68) 50%, rgba(14, 19, 32, 0.82) 100%)',
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Click-through snowfall and fireworks rendered ON TOP of the whole interface (`z-50`).
+ * Seamless looping vertical tracks keep GPU layers to 3 total with pointer-events: none.
+ */
 export function SnowAndFireworks({fireworkSignal}: SnowAndFireworksProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FireworkParticle[]>([]);
@@ -120,34 +265,30 @@ export function SnowAndFireworks({fireworkSignal}: SnowAndFireworksProps) {
 
   return (
     <>
+      {/* Continuous snowfall floating ABOVE all UI elements, completely click-through */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-10 overflow-hidden [contain:strict]"
+        className="pointer-events-none fixed inset-0 z-50 overflow-hidden [contain:strict]"
       >
-        <div className="snow-layer-a absolute inset-0">
-          {SNOW_LAYER_A.map(([left, top, size], i) => (
-            <span
-              key={i}
-              style={{left: `${left}%`, top: `${top}%`, width: `${size}px`, height: `${size}px`}}
-              className="absolute rounded-full bg-[#e8e4f4]/40"
-            />
-          ))}
+        <div className="snow-track-far flex flex-col">
+          <SnowTile flakes={FLAKES_FAR} />
+          <SnowTile flakes={FLAKES_FAR} />
         </div>
-        <div className="snow-layer-b absolute inset-0">
-          {SNOW_LAYER_B.map(([left, top, size], i) => (
-            <span
-              key={i}
-              style={{left: `${left}%`, top: `${top}%`, width: `${size}px`, height: `${size}px`}}
-              className="absolute rounded-full bg-[#dcd6ea]/28"
-            />
-          ))}
+        <div className="snow-track-mid absolute inset-x-0 top-0 flex flex-col">
+          <SnowTile flakes={FLAKES_MID} />
+          <SnowTile flakes={FLAKES_MID} />
+        </div>
+        <div className="snow-track-near absolute inset-x-0 top-0 flex flex-col">
+          <SnowTile flakes={FLAKES_NEAR} />
+          <SnowTile flakes={FLAKES_NEAR} />
         </div>
       </div>
 
+      {/* On-demand fireworks canvas above UI, click-through */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-30 h-full w-full"
+        className="pointer-events-none fixed inset-0 z-50 h-full w-full"
       />
     </>
   );
