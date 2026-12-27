@@ -2,14 +2,13 @@ import {type FormEvent, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, Share2, X} from 'lucide-react';
 import {
-  ARRIVAL_ISO_TOMSK,
   ASSETS,
   LETTER_PARAGRAPHS,
   ORNAMENTS,
   type OrnamentDef,
   TREE_SLOTS,
 } from '../data/questContent';
-import {type ChapterId, type KeyStatus, getCountdownParts} from '../utils/questLogic';
+import {type ChapterId, type KeyStatus} from '../utils/questLogic';
 import {downloadKeepsakeCard} from '../utils/keepsakeCard';
 import {copyText} from '../utils/clipboard';
 
@@ -135,6 +134,7 @@ interface FinaleChapterProps {
   placedOrnaments: Record<string, string>;
   wishText: string;
   wonCertificateIds: string[];
+  arrivalPassed: boolean;
   onPlaceOrnament: (slotId: string, ornamentId: string) => void;
   onRemoveOrnament: (slotId: string) => void;
   onAutoDecorate: (placements: Record<string, string>) => void;
@@ -149,6 +149,7 @@ export function FinaleChapter({
   placedOrnaments,
   wishText,
   wonCertificateIds,
+  arrivalPassed,
   onPlaceOrnament,
   onRemoveOrnament,
   onAutoDecorate,
@@ -170,7 +171,8 @@ export function FinaleChapter({
   const copyTimerRef = useRef<number | null>(null);
   const cardTimerRef = useRef<number | null>(null);
   const wishTimerRef = useRef<number | null>(null);
-  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
+  const previewDialogRef = useRef<HTMLDivElement | null>(null);
+  const saveCardBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     return () => {
@@ -180,14 +182,46 @@ export function FinaleChapter({
     };
   }, []);
 
+  const closeCardPreview = () => {
+    setCardPreviewUrl(null);
+    window.requestAnimationFrame(() => {
+      saveCardBtnRef.current?.focus();
+    });
+  };
+
   useEffect(() => {
     if (!cardPreviewUrl) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
+
+    const dialogEl = previewDialogRef.current;
+    if (dialogEl) {
+      const firstFocusable = dialogEl.querySelector<HTMLElement>('button:not([disabled]), a[href]');
+      firstFocusable?.focus();
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCardPreviewUrl(null);
+      if (e.key === 'Escape') {
+        closeCardPreview();
+        return;
+      }
+      if (e.key === 'Tab' && previewDialogRef.current) {
+        const focusables = Array.from(
+          previewDialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]'),
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -225,6 +259,27 @@ export function FinaleChapter({
     onFireworks();
   };
 
+  const fillRemainingOrnaments = () => {
+    const nextMap: Record<string, string> = {...placedOrnaments};
+    const used = new Set(Object.values(nextMap));
+    const available = ORNAMENTS.filter((o) => isOrnamentUnlocked(o) && !used.has(o.id));
+    if (!nextMap.top) {
+      const starIdx = available.findIndex((o) => o.kind === 'star');
+      if (starIdx !== -1) {
+        nextMap.top = available[starIdx].id;
+        available.splice(starIdx, 1);
+      }
+    }
+    const emptySlots = TREE_SLOTS.filter((s) => !nextMap[s.id]);
+    emptySlots.forEach((slot, i) => {
+      if (available[i]) nextMap[slot.id] = available[i].id;
+    });
+    setConfirmAuto(false);
+    setSelectedOrnamentId(null);
+    onAutoDecorate(nextMap);
+    onFireworks();
+  };
+
   const handleAutoDecorateClick = () => {
     if (placedCount > 0 && !confirmAuto) {
       setConfirmAuto(true);
@@ -246,7 +301,11 @@ export function FinaleChapter({
     setCardGenerating(true);
     setCardError(null);
     try {
-      const effectiveWish = draftWish.trim() || wishText;
+      const trimmedDraft = draftWish.trim();
+      const effectiveWish = trimmedDraft || wishText;
+      if (trimmedDraft && trimmedDraft !== wishText) {
+        onSaveWish(trimmedDraft);
+      }
       const result = await downloadKeepsakeCard({
         placedOrnaments,
         wishText: effectiveWish,
@@ -370,6 +429,7 @@ export function FinaleChapter({
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
           <div className="flex flex-wrap items-center gap-2">
             <button
+              ref={saveCardBtnRef}
               type="button"
               onClick={handleDownloadCard}
               disabled={cardGenerating}
@@ -520,8 +580,16 @@ export function FinaleChapter({
                         handleSlotClick(slot.id);
                       }
                     }}
-                    className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d9b675]"
+                    className="group cursor-pointer focus:outline-none focus-visible:outline-none"
                   >
+                    <circle
+                      r={slot.isTop ? 24 : 21}
+                      fill="none"
+                      stroke="#d9b675"
+                      strokeWidth="1.5"
+                      strokeDasharray="3 3"
+                      className="opacity-0 transition-opacity group-focus-visible:opacity-90"
+                    />
                     {placedOrn ? (
                       <OrnamentSvg ornament={placedOrn} size={slot.isTop ? 40 : 36} />
                     ) : (
@@ -699,7 +767,7 @@ export function FinaleChapter({
       </div>
 
       {/* Anton's genuine letter */}
-      <article className="surface-card mx-auto max-w-3xl rounded-2xl p-7 sm:p-11">
+      <article className="mx-auto max-w-3xl rounded-2xl border border-white/14 bg-[#161326]/96 p-7 sm:p-11">
         <p className="font-mono text-xs tracking-[0.14em] text-[#d9b675]">
           Личное письмо · декабрь 2026
         </p>
@@ -720,6 +788,10 @@ export function FinaleChapter({
                     .replace(
                       'Может, успеем ещё вторую и третью часть до автобуса, а остальные досмотрим уже вместе в Томске.',
                       'Остальные части уже можно спокойно досматривать вместе в Томске.',
+                    )
+                    .replace(
+                      'Поправляйся скорее, я тебя очень жду.',
+                      'Надеюсь, ты уже чувствуешь себя намного лучше.',
                     )
                     .replace(
                       'доезжай спокойно и до встречи в Томске.',
@@ -746,11 +818,11 @@ export function FinaleChapter({
                 </p>
                 <button
                   type="button"
-                  onClick={runAutoDecorate}
+                  onClick={placedCount > 0 ? fillRemainingOrnaments : runAutoDecorate}
                   className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
                 >
                   <Wand2 aria-hidden="true" className="h-4 w-4" />
-                  Нарядить ёлку красиво
+                  {placedCount > 0 ? 'Доукрасить ёлку' : 'Нарядить ёлку красиво'}
                 </button>
               </div>
             )}
@@ -765,16 +837,17 @@ export function FinaleChapter({
             role="dialog"
             aria-modal="true"
             aria-label="Предпросмотр открытки"
-            onClick={() => setCardPreviewUrl(null)}
+            onClick={closeCardPreview}
             className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
           >
             <div
+              ref={previewDialogRef}
               onClick={(e) => e.stopPropagation()}
               className="surface-elevated modal-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
             >
               <button
                 type="button"
-                onClick={() => setCardPreviewUrl(null)}
+                onClick={closeCardPreview}
                 aria-label="Закрыть предпросмотр"
                 className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#120f1e]/90 text-[#ece8f2]"
               >

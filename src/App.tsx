@@ -6,6 +6,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Volume2, VolumeX, Menu, X} from 'lucide-react';
 import {
+  ARRIVAL_ISO_TOMSK,
   CERTIFICATES,
   ENVELOPES,
   ORNAMENTS,
@@ -20,6 +21,7 @@ import {
   STORAGE_KEY,
   WHEEL_REQUIRED_SPINS,
   computeKeyStatus,
+  getCountdownParts,
   sanitizeProgress,
 } from './utils/questLogic';
 import {soundEngine} from './utils/soundEngine';
@@ -82,10 +84,27 @@ export default function App() {
   const [fireworkSignal, setFireworkSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [chapterTransition, setChapterTransition] = useState<TransitionState | null>(null);
+  const [arrivalPassed, setArrivalPassed] = useState<boolean>(
+    () => getCountdownParts(ARRIVAL_ISO_TOMSK).arrived,
+  );
   const headerRef = useRef<HTMLElement | null>(null);
   const transitionIdRef = useRef(0);
   const transitionTimersRef = useRef<{swap?: number; done?: number}>({});
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (arrivalPassed) return;
+    const msLeft = getCountdownParts(ARRIVAL_ISO_TOMSK).totalMs;
+    if (msLeft <= 0) {
+      setArrivalPassed(true);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setArrivalPassed(getCountdownParts(ARRIVAL_ISO_TOMSK).arrived),
+      Math.min(msLeft + 250, 2147483647),
+    );
+    return () => window.clearTimeout(timer);
+  }, [arrivalPassed]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -348,6 +367,18 @@ export default function App() {
   };
 
   const handleResetProgress = () => {
+    if (transitionTimersRef.current.swap !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.swap);
+      transitionTimersRef.current.swap = undefined;
+    }
+    if (transitionTimersRef.current.done !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.done);
+      transitionTimersRef.current.done = undefined;
+    }
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -356,6 +387,8 @@ export default function App() {
     const fresh: QuestProgress = {...DEFAULT_PROGRESS, soundOn: progressRef.current.soundOn};
     progressRef.current = fresh;
     setProgress(fresh);
+    setChapterTransition(null);
+    setToast(null);
     setActiveChapter('map');
     setMobileMenuOpen(false);
     window.scrollTo({top: 0, behavior: 'auto'});
@@ -523,6 +556,8 @@ export default function App() {
             wonCertificatesCount={progress.wonCertificates.length}
             memoryBestMoves={progress.memoryBestMoves}
             sortBestScore={progress.sortBestScore}
+            arrivalPassed={arrivalPassed}
+            onArrived={() => setArrivalPassed(true)}
             onNavigate={navigate}
             onResetProgress={handleResetProgress}
           />
@@ -531,6 +566,7 @@ export default function App() {
         {activeChapter === 'envelopes' && (
           <EnvelopesChapter
             openedIds={progress.openedEnvelopes}
+            arrivalPassed={arrivalPassed}
             onOpenEnvelope={handleOpenEnvelope}
             onNextChapter={() => navigate('arcade')}
           />
@@ -558,6 +594,7 @@ export default function App() {
             wonIds={progress.wonCertificates}
             usedIds={progress.usedCertificates}
             spinsUsed={progress.spinsUsed}
+            arrivalPassed={arrivalPassed}
             onWinCertificate={handleWinCertificate}
             onToggleUsed={handleToggleCertificateUsed}
             onNextChapter={() => navigate('memory')}
@@ -576,6 +613,7 @@ export default function App() {
         {activeChapter === 'route' && (
           <RoutePuzzleChapter
             alreadyWon={progress.routeWon}
+            arrivalPassed={arrivalPassed}
             onComplete={handleCompleteRoute}
             onNextChapter={() => navigate('sort')}
           />
@@ -585,6 +623,8 @@ export default function App() {
           <SortChapter
             alreadyWon={progress.sortWon}
             bestScore={progress.sortBestScore}
+            arrivalPassed={arrivalPassed}
+            keyboardBlocked={mobileMenuOpen}
             onFinish={handleFinishSort}
             onNextChapter={() => navigate('finale')}
           />
@@ -596,6 +636,7 @@ export default function App() {
             placedOrnaments={progress.placedOrnaments}
             wishText={progress.wishText}
             wonCertificateIds={progress.wonCertificates}
+            arrivalPassed={arrivalPassed}
             onPlaceOrnament={handlePlaceOrnament}
             onRemoveOrnament={handleRemoveOrnament}
             onAutoDecorate={handleAutoDecorate}

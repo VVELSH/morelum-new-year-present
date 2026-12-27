@@ -377,22 +377,35 @@ export function ArcadeChapter({
           playerXRef.current = clampPlayerX(playerXRef.current + speed * dt, LOGICAL_W, PADDLE_W);
         }
 
+        const progress = Math.min(1, scoreRef.current / ARCADE_TARGET_SCORE);
         spawnAccumRef.current -= dt;
         if (spawnAccumRef.current <= 0) {
           const kind = pickRandomKind();
           const spec = ARCADE_ITEM_SPECS[kind];
           const minX = spec.radius + 16;
           const maxX = LOGICAL_W - minX;
+          const upperItems = itemsRef.current.filter((other) => other.y < 150);
           let x = minX + Math.random() * (maxX - minX);
-          for (let attempt = 0; attempt < 8; attempt += 1) {
+          let bestMinDist = -1;
+          for (let attempt = 0; attempt < 14; attempt += 1) {
             const candidate = minX + Math.random() * (maxX - minX);
-            const tooClose = itemsRef.current.some(
-              (other) => other.y < 140 && Math.abs(other.x - candidate) < 90,
-            );
-            x = candidate;
-            if (!tooClose) break;
+            if (upperItems.length === 0) {
+              x = candidate;
+              break;
+            }
+            let minDist = Infinity;
+            for (const other of upperItems) {
+              const d = Math.abs(other.x - candidate);
+              if (d < minDist) minDist = d;
+            }
+            if (minDist > bestMinDist) {
+              bestMinDist = minDist;
+              x = candidate;
+            }
+            if (minDist >= 100) break;
           }
-          const vy = spec.speedMin + Math.random() * (spec.speedMax - spec.speedMin);
+          const speedScale = 1 + progress * 0.28;
+          const vy = (spec.speedMin + Math.random() * (spec.speedMax - spec.speedMin)) * speedScale;
           itemsRef.current.push({
             id: nextIdRef.current++,
             kind,
@@ -402,7 +415,9 @@ export function ArcadeChapter({
             rotation: (Math.random() - 0.5) * 0.4,
             vRot: kind === 'snowflake' || kind === 'stone' || kind === 'drawing' ? (Math.random() - 0.5) * 1.4 : 0,
           });
-          spawnAccumRef.current = 0.62 + Math.random() * 0.34;
+          const baseMin = 0.66 - progress * 0.18;
+          const baseSpan = 0.32 - progress * 0.06;
+          spawnAccumRef.current = baseMin + Math.random() * baseSpan;
         }
 
         const remaining: FallingItem[] = [];
@@ -516,11 +531,21 @@ export function ArcadeChapter({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') {
         keysRef.current.left = true;
       }
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
         keysRef.current.right = true;
+      }
+      if (
+        (e.key === ' ' || e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') &&
+        !e.repeat &&
+        (gameStateRef.current === 'PLAYING' || gameStateRef.current === 'PAUSED')
+      ) {
+        e.preventDefault();
+        togglePause();
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -558,7 +583,7 @@ export function ArcadeChapter({
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', resetKeysAndPauseIfHidden);
     };
-  }, []);
+  }, [togglePause]);
 
   const updatePaddleFromClientX = (clientX: number) => {
     const canvas = canvasRef.current;
@@ -768,7 +793,7 @@ export function ArcadeChapter({
             <span>Подарок +3</span>
             <span>Котёнок +5</span>
             <span>Щенок +5</span>
-            <span className="text-[#e09d5e]">Мандарин +5</span>
+            <span className="text-[#e09d5e]">Мандарин +5 (румянит экран)</span>
             <span className="text-[#e08b97]">Камни / Чертёж −1 жизнь</span>
           </div>
 
@@ -783,7 +808,7 @@ export function ArcadeChapter({
               onPointerUp={() => (keysRef.current.left = false)}
               onPointerLeave={() => (keysRef.current.left = false)}
               onPointerCancel={() => (keysRef.current.left = false)}
-              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
+              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2] transition-transform active:scale-95 active:bg-[#31284a]"
             >
               <ArrowLeft aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -794,7 +819,7 @@ export function ArcadeChapter({
               onPointerUp={() => (keysRef.current.right = false)}
               onPointerLeave={() => (keysRef.current.right = false)}
               onPointerCancel={() => (keysRef.current.right = false)}
-              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2]"
+              className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2] transition-transform active:scale-95 active:bg-[#31284a]"
             >
               <ArrowRight aria-hidden="true" className="h-5 w-5" />
             </button>

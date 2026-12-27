@@ -29,7 +29,7 @@ export interface QuestProgress {
 }
 
 export const STORAGE_KEY = 'ems_dynasty_quest_v1';
-export const ARCADE_TARGET_SCORE = 25;
+export const ARCADE_TARGET_SCORE = 60;
 export const ARCADE_MAX_LIVES = 3;
 export const WHEEL_REQUIRED_SPINS = 4;
 export const SORT_TARGET_SCORE = 10;

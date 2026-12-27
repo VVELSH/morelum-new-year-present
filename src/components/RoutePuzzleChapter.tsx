@@ -11,6 +11,7 @@ import {soundEngine} from '../utils/soundEngine';
 
 interface RoutePuzzleChapterProps {
   alreadyWon: boolean;
+  arrivalPassed: boolean;
   onComplete: () => void;
   onNextChapter: () => void;
 }
@@ -91,6 +92,7 @@ function TileTrack({
 
 export function RoutePuzzleChapter({
   alreadyWon,
+  arrivalPassed,
   onComplete,
   onNextChapter,
 }: RoutePuzzleChapterProps) {
@@ -122,6 +124,7 @@ export function RoutePuzzleChapter({
   }, [evalResult.solved, onComplete]);
 
   const handleRotate = (tileId: string) => {
+    if (evalResult.solved) return;
     soundEngine.playChime('tick');
     setBoard((prev) =>
       prev.map((t) =>
@@ -202,7 +205,7 @@ export function RoutePuzzleChapter({
                 key={tile.id}
                 type="button"
                 data-testid={`route-tile-${tile.id}`}
-                disabled={isFixed}
+                disabled={isFixed || evalResult.solved}
                 aria-label={label}
                 onClick={() => handleRotate(tile.id)}
                 className={`relative aspect-square overflow-hidden rounded-xl border transition-colors ${
@@ -213,7 +216,9 @@ export function RoutePuzzleChapter({
                         ? 'cursor-default border-[#d9b675]/60 bg-[#251f38]'
                         : 'cursor-default border-white/15 bg-[#19162a]'
                       : isConnected
-                        ? 'border-[#d9b675]/55 bg-[#241e36] hover:border-[#d9b675]'
+                        ? evalResult.solved
+                          ? 'cursor-default border-[#d9b675]/55 bg-[#241e36]'
+                          : 'border-[#d9b675]/55 bg-[#241e36] hover:border-[#d9b675]'
                         : 'border-white/12 bg-[#141224] hover:border-[#a63a4b]/60 hover:bg-[#1c172e]'
                 }`}
               >
@@ -250,7 +255,9 @@ export function RoutePuzzleChapter({
               <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#d9b675]" />
               <p className="text-sm text-[#ece8f2]">
                 {evalResult.solved
-                  ? 'Маршрут собран: автобус доедет до Томска к 30 декабря. «Билет в Томск» твой.'
+                  ? arrivalPassed
+                    ? 'Маршрут собран: наша четвёртая встреча в Томске уже состоялась. «Билет в Томск» твой.'
+                    : 'Маршрут собран: автобус доедет до Томска к 30 декабря. «Билет в Томск» твой.'
                   : 'Маршрут уже был собран. «Билет в Томск» ждёт на ёлке.'}
               </p>
             </div>

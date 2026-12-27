@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ARCADE_TARGET_SCORE,
   DEFAULT_PROGRESS,
   ROUTE_SOLVED_ROTATIONS,
   buildMemoryDeck,
@@ -72,21 +73,22 @@ test('countdown computes remaining time for Tomsk UTC+7 arrival accurately', () 
 });
 
 test('arcade catch resolves points, mandarin allergy flash, hazards, and win threshold', () => {
-  const mandarin = resolveArcadeCatch('mandarin', 22, 3, 25);
-  assert.equal(mandarin.nextScore, 27);
+  const mandarin = resolveArcadeCatch('mandarin', ARCADE_TARGET_SCORE - 3, 3, ARCADE_TARGET_SCORE);
+  assert.equal(mandarin.nextScore, ARCADE_TARGET_SCORE + 2);
   assert.equal(mandarin.nextLives, 3);
   assert.equal(mandarin.allergyFlash, true);
   assert.equal(mandarin.wonNow, true);
 
-  const stone = resolveArcadeCatch('stone', 10, 1, 25);
+  const stone = resolveArcadeCatch('stone', 10, 1, ARCADE_TARGET_SCORE);
   assert.equal(stone.nextLives, 0);
   assert.equal(stone.gameOver, true);
   assert.equal(stone.nextScore, 10);
 
-  const puppy = resolveArcadeCatch('puppy', 5, 3, 25);
+  const puppy = resolveArcadeCatch('puppy', 5, 3, ARCADE_TARGET_SCORE);
   assert.equal(puppy.nextScore, 10);
   assert.equal(puppy.allergyFlash, false);
   assert.equal(puppy.wonNow, false);
+  assert.equal(ARCADE_TARGET_SCORE, 60);
 });
 
 test('clampPlayerX and circleHitsPaddle respect bounds', () => {

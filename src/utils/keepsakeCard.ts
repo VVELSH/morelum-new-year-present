@@ -23,9 +23,23 @@ function wrapText(
   text: string,
   maxWidth: number,
 ): string[] {
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let current = '';
+
+  const pushLongWord = (word: string) => {
+    let chunk = '';
+    for (const ch of word) {
+      const nextChunk = chunk + ch;
+      if (chunk && ctx.measureText(nextChunk).width > maxWidth) {
+        lines.push(chunk);
+        chunk = ch;
+      } else {
+        chunk = nextChunk;
+      }
+    }
+    current = chunk;
+  };
 
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
@@ -33,7 +47,11 @@ function wrapText(
       current = candidate;
     } else {
       if (current) lines.push(current);
-      current = word;
+      if (ctx.measureText(word).width > maxWidth) {
+        pushLongWord(word);
+      } else {
+        current = word;
+      }
     }
   }
   if (current) lines.push(current);

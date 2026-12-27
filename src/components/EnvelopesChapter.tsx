@@ -1,17 +1,18 @@
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Check, MailOpen, Mail, X, ArrowRight} from 'lucide-react';
-import {ARRIVAL_ISO_TOMSK, ENVELOPES, type EnvelopeItem} from '../data/questContent';
-import {getCountdownParts} from '../utils/questLogic';
+import {ENVELOPES, type EnvelopeItem} from '../data/questContent';
 
 interface EnvelopesChapterProps {
   openedIds: string[];
+  arrivalPassed: boolean;
   onOpenEnvelope: (id: string) => void;
   onNextChapter: () => void;
 }
 
 export function EnvelopesChapter({
   openedIds,
+  arrivalPassed,
   onOpenEnvelope,
   onNextChapter,
 }: EnvelopesChapterProps) {
@@ -20,7 +21,6 @@ export function EnvelopesChapter({
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
-  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   const getDisplayEnvelope = (env: EnvelopeItem): EnvelopeItem => {
     if (env.id !== 'env-3' || !arrivalPassed) return env;

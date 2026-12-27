@@ -59,11 +59,25 @@ class WinterSoundEngine {
     this.enabled = next;
     if (!next) {
       this.stopLoop();
-    } else if (this.unlocked && (typeof document === 'undefined' || !document.hidden)) {
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+      if (this.ctx && this.masterGain) {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+        this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
       }
-      this.startLoop();
+    } else {
+      if (this.ctx && this.masterGain) {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+        this.masterGain.gain.linearRampToValueAtTime(0.5, now + 0.08);
+      }
+      if (this.unlocked && (typeof document === 'undefined' || !document.hidden)) {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.startLoop();
+      }
     }
   }
 

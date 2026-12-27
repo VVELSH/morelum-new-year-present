@@ -284,8 +284,20 @@
   .animate-fade-up,
   .animate-envelope-pop,
   .animate-shake,
-  .animate-gentle-float {
+  .animate-gentle-float,
+  .archive-wipe-forward,
+  .archive-wipe-backward,
+  .archive-stamp-card {
     animation: none !important;
+  }
+
+  .archive-wipe-overlay {
+    display: none !important;
+  }
+
+  .snow-flake {
+    animation: none !important;
+    opacity: 0 !important;
   }
 
   html {

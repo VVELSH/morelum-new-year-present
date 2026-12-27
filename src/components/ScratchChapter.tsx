@@ -12,6 +12,9 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const movedRef = useRef(false);
+  const hasScratchedRef = useRef(false);
+  const lastPointRef = useRef<{x: number; y: number} | null>(null);
+  const sizeRef = useRef<{w: number; h: number}>({w: 340, h: 160});
   const strokeCountRef = useRef(0);
 
   useEffect(() => {
@@ -21,38 +24,49 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = 340;
-    const cssH = 160;
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const paintCover = () => {
+      if (hasScratchedRef.current) return;
+      const rect = canvas.getBoundingClientRect();
+      const cssW = Math.max(120, Math.round(rect.width || 340));
+      const cssH = Math.max(80, Math.round(rect.height || 160));
+      sizeRef.current = {w: cssW, h: cssH};
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const grad = ctx.createLinearGradient(0, 0, cssW, cssH);
-    grad.addColorStop(0, '#5a4e73');
-    grad.addColorStop(0.5, '#7c6f94');
-    grad.addColorStop(1, '#4b4163');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, cssW, cssH);
+      const grad = ctx.createLinearGradient(0, 0, cssW, cssH);
+      grad.addColorStop(0, '#5a4e73');
+      grad.addColorStop(0.5, '#7c6f94');
+      grad.addColorStop(1, '#4b4163');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cssW, cssH);
 
-    // Subtle metallic diagonal hatch
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = 2;
-    for (let x = -cssH; x < cssW + cssH; x += 18) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x + cssH, cssH);
-      ctx.stroke();
-    }
+      // Subtle metallic diagonal hatch
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 2;
+      for (let x = -cssH; x < cssW + cssH; x += 18) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + cssH, cssH);
+        ctx.stroke();
+      }
 
-    ctx.fillStyle = 'rgba(236, 232, 242, 0.9)';
-    ctx.font = '500 13px Manrope, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('Сотри пальцем или мышью', cssW / 2, cssH / 2 - 8);
-    ctx.fillStyle = 'rgba(217, 182, 117, 0.85)';
-    ctx.font = '400 11px IBM Plex Mono, monospace';
-    ctx.fillText(card.label, cssW / 2, cssH / 2 + 14);
+      ctx.fillStyle = 'rgba(236, 232, 242, 0.9)';
+      ctx.font = '500 13px Manrope, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Сотри пальцем или мышью', cssW / 2, cssH / 2 - 8);
+      ctx.fillStyle = 'rgba(217, 182, 117, 0.85)';
+      ctx.font = '400 11px IBM Plex Mono, monospace';
+      ctx.fillText(card.label, cssW / 2, cssH / 2 + 14);
+    };
+
+    paintCover();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => paintCover());
+    ro.observe(canvas);
+    return () => ro.disconnect();
   }, [scratched, card.label]);
 
   const checkClearedRatio = () => {
@@ -80,14 +94,29 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 340;
-    const y = ((clientY - rect.top) / rect.height) * 160;
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const {w, h} = sizeRef.current;
+    const x = ((clientX - rect.left) / rect.width) * w;
+    const y = ((clientY - rect.top) / rect.height) * h;
 
+    hasScratchedRef.current = true;
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, 26, 0, Math.PI * 2);
-    ctx.fill();
+    const prev = lastPointRef.current;
+    if (prev) {
+      ctx.lineWidth = 52;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.globalCompositeOperation = 'source-over';
+    lastPointRef.current = {x, y};
 
     strokeCountRef.current += 1;
     if (strokeCountRef.current % 8 === 0) {
@@ -134,6 +163,7 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
             if (scratched) return;
             drawingRef.current = true;
             movedRef.current = false;
+            lastPointRef.current = null;
             e.currentTarget.setPointerCapture(e.pointerId);
             scratchAt(e.clientX, e.clientY);
           }}
@@ -144,11 +174,13 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
           }}
           onPointerUp={() => {
             drawingRef.current = false;
+            lastPointRef.current = null;
             if (movedRef.current) checkClearedRatio();
           }}
           onPointerCancel={() => {
             drawingRef.current = false;
             movedRef.current = false;
+            lastPointRef.current = null;
           }}
           className={`absolute inset-0 h-full w-full rounded-xl transition-opacity duration-300 ease-out ${
             scratched

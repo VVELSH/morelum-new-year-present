@@ -1,4 +1,4 @@
-import {type FormEvent, useState} from 'react';
+import {type FormEvent, useRef, useState} from 'react';
 import {Lock, HelpCircle, ArrowRight, Volume2, VolumeX} from 'lucide-react';
 import {ASSETS} from '../data/questContent';
 import {formatPasswordInput, isPasswordValid} from '../utils/questLogic';
@@ -14,6 +14,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
   const [error, setError] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [shaking, setShaking] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -45,7 +46,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
       </button>
 
       <section
-        className={`surface-card relative z-20 w-full max-w-md rounded-2xl p-7 shadow-2xl shadow-black/40 sm:p-9 ${
+        className={`surface-card relative z-20 w-full max-w-md rounded-2xl p-5 shadow-2xl shadow-black/40 sm:p-9 ${
           shaking ? 'animate-shake' : 'animate-fade-up'
         }`}
       >
@@ -61,7 +62,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
         <p className="text-center font-mono text-xs tracking-[0.18em] text-[#a8a2bc]">
           Дело 0109 · для morelum
         </p>
-        <h1 className="mt-2 text-center text-[1.75rem] font-semibold tracking-tight text-[#ece8f2] whitespace-nowrap sm:text-[2.35rem]">
+        <h1 className="mt-2 text-center text-[1.6rem] font-semibold tracking-tight text-[#ece8f2] min-[380px]:whitespace-nowrap min-[380px]:text-[1.75rem] sm:text-[2.35rem]">
           Архив EMS · Династия
         </h1>
         <p className="mt-3 text-center text-sm leading-relaxed text-[#a8a2bc]">
@@ -79,6 +80,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
                 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#847e9a]"
               />
               <input
+                ref={inputRef}
                 id="quest-password"
                 type="text"
                 inputMode="text"
@@ -86,8 +88,29 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
                 placeholder="ДД.ММ.ГГГГ"
                 value={value}
                 onChange={(e) => {
-                  setValue(formatPasswordInput(e.target.value));
+                  const raw = e.target.value;
+                  const selStart = e.target.selectionStart ?? raw.length;
+                  const isWord = /[а-яёa-z]/i.test(raw);
+                  const digitsBefore = raw.slice(0, selStart).replace(/\D/g, '').length;
+                  const formatted = formatPasswordInput(raw);
+                  setValue(formatted);
                   if (error) setError(null);
+                  if (!isWord && selStart < raw.length) {
+                    window.requestAnimationFrame(() => {
+                      const el = inputRef.current;
+                      if (!el) return;
+                      let seen = 0;
+                      let nextPos = formatted.length;
+                      for (let i = 0; i < formatted.length; i += 1) {
+                        if (seen >= digitsBefore) {
+                          nextPos = i;
+                          break;
+                        }
+                        if (/\d/.test(formatted[i])) seen += 1;
+                      }
+                      el.setSelectionRange(nextPos, nextPos);
+                    });
+                  }
                 }}
                 className="w-full rounded-xl border border-white/15 bg-[#120f1e] py-3 pl-10 pr-4 font-mono text-sm text-[#ece8f2] placeholder-[#6c6782] transition-colors focus:border-[#d9b675]/60 focus:outline-none"
               />

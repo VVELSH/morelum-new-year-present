@@ -1,10 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
 import {Check, ArrowRight, RotateCw, Copy} from 'lucide-react';
-import {ARRIVAL_ISO_TOMSK, CERTIFICATES, type CertificateItem} from '../data/questContent';
+import {CERTIFICATES, type CertificateItem} from '../data/questContent';
 import {
   WHEEL_REQUIRED_SPINS,
   computeWheelTargetRotation,
-  getCountdownParts,
   pickNextCertificateIndex,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
@@ -41,6 +40,7 @@ interface WheelChapterProps {
   wonIds: string[];
   usedIds: string[];
   spinsUsed: number;
+  arrivalPassed: boolean;
   onWinCertificate: (id: string) => void;
   onToggleUsed: (id: string) => void;
   onNextChapter: () => void;
@@ -50,6 +50,7 @@ export function WheelChapter({
   wonIds,
   usedIds,
   spinsUsed,
+  arrivalPassed,
   onWinCertificate,
   onToggleUsed,
   onNextChapter,
@@ -63,7 +64,6 @@ export function WheelChapter({
   const copyTimerRef = useRef<number | null>(null);
   const pendingPrizeRef = useRef<CertificateItem | null>(null);
   const onWinRef = useRef(onWinCertificate);
-  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   useEffect(() => {
     onWinRef.current = onWinCertificate;
@@ -237,7 +237,7 @@ export function WheelChapter({
                         x={textPos.x}
                         y={textPos.y}
                         fill={isWon ? '#d9b675' : '#ece8f2'}
-                        fontSize={rimLines.length > 1 ? '10.5' : '11.5'}
+                        fontSize={rimLines.length > 1 ? '11' : '12'}
                         fontFamily="Manrope, sans-serif"
                         fontWeight="600"
                         textAnchor="middle"

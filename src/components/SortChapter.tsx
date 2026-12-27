@@ -1,11 +1,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowLeft, ArrowRight, Heart, RotateCcw, Check, Play} from 'lucide-react';
-import {ARRIVAL_ISO_TOMSK, SORT_DECK, type SortCardDef} from '../data/questContent';
+import {SORT_DECK, type SortCardDef} from '../data/questContent';
 import {
   SORT_MAX_LIVES,
   SORT_TARGET_SCORE,
   type SortChoice,
-  getCountdownParts,
   resolveSortChoice,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
@@ -15,11 +14,13 @@ type SortPhase = 'READY' | 'PLAYING' | 'VICTORY' | 'GAME_OVER';
 interface SortChapterProps {
   alreadyWon: boolean;
   bestScore: number;
+  arrivalPassed: boolean;
+  keyboardBlocked?: boolean;
   onFinish: (score: number, won: boolean) => void;
   onNextChapter: () => void;
 }
 
-const PRIORITY_SORT_IDS = new Set(['s-bb', 's-hp']);
+const PRIORITY_SORT_IDS = new Set(['s-bb', 's-hp', 's-spoilers', 's-hp-alone']);
 
 function shuffledDeck(): SortCardDef[] {
   const shuffle = (items: SortCardDef[]) => {
@@ -41,6 +42,8 @@ function shuffledDeck(): SortCardDef[] {
 export function SortChapter({
   alreadyWon,
   bestScore,
+  arrivalPassed,
+  keyboardBlocked = false,
   onFinish,
   onNextChapter,
 }: SortChapterProps) {
@@ -53,7 +56,6 @@ export function SortChapter({
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const dragOffsetRef = useRef(0);
   const swipeStartXRef = useRef<number | null>(null);
-  const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
 
   const startRound = useCallback(() => {
     setDeck(shuffledDeck());
@@ -74,7 +76,9 @@ export function SortChapter({
         ? {...rawCard, detail: 'В любой момент нашей встречи'}
         : rawCard && arrivalPassed && rawCard.id === 's-hp'
           ? {...rawCard, detail: 'Начали по Дискорду, досматриваем уже вместе'}
-          : rawCard;
+          : rawCard && arrivalPassed && rawCard.id === 's-insomnia'
+            ? {...rawCard, title: 'Бессонница после дороги', detail: 'Когда эмоции не дают сразу уснуть'}
+            : rawCard;
 
   const handleChoice = useCallback(
     (choice: SortChoice) => {
@@ -126,7 +130,7 @@ export function SortChapter({
   );
 
   useEffect(() => {
-    if (phase !== 'PLAYING') return;
+    if (phase !== 'PLAYING' || keyboardBlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.body.style.overflow === 'hidden') return;
       const target = e.target as HTMLElement | null;
@@ -141,7 +145,7 @@ export function SortChapter({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, handleChoice]);
+  }, [phase, keyboardBlocked, handleChoice]);
 
   return (
     <section className="space-y-8 pb-16 animate-fade-up" data-state={phase}>
@@ -216,6 +220,7 @@ export function SortChapter({
               key={currentCard.id}
               data-testid="sort-active-card"
               onPointerDown={(e) => {
+                if (e.pointerType === 'touch' && e.clientX < 20) return;
                 swipeStartXRef.current = e.clientX;
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}

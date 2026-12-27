@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {Check, ArrowRight, Sparkles, RotateCcw} from 'lucide-react';
 import {ARRIVAL_ISO_TOMSK, ROUTE_STOPS} from '../data/questContent';
 import {
+  ARCADE_TARGET_SCORE,
   type ChapterId,
   type KeyStatus,
   getCountdownParts,
@@ -98,6 +99,8 @@ interface MapHubProps {
   wonCertificatesCount: number;
   memoryBestMoves: number;
   sortBestScore: number;
+  arrivalPassed: boolean;
+  onArrived: () => void;
   onNavigate: (chapter: ChapterId) => void;
   onResetProgress: () => void;
 }
@@ -111,13 +114,15 @@ export function MapHub({
   wonCertificatesCount,
   memoryBestMoves,
   sortBestScore,
+  arrivalPassed,
+  onArrived,
   onNavigate,
   onResetProgress,
 }: MapHubProps) {
   const [selectedCity, setSelectedCity] = useState<string>('novosibirsk');
-  const [arrived, setArrived] = useState<boolean>(() => getCountdownParts(ARRIVAL_ISO_TOMSK).arrived);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showWebViewTip, setShowWebViewTip] = useState(() => isInAppBrowser());
+  const arrived = arrivalPassed;
 
   const stops = useMemo(
     () =>
@@ -156,7 +161,7 @@ export function MapHub({
       id: 'arcade',
       index: '02',
       title: 'Смена 30 декабря',
-      meta: bestScore > 0 ? `Рекорд: ${bestScore}` : 'Цель: 25 очков',
+      meta: bestScore > 0 ? `Рекорд: ${bestScore}` : `Цель: ${ARCADE_TARGET_SCORE} очков`,
       reward: 'Ключ: Мандарин',
       done: keyStatus.arcade,
       summary: 'Лови подарки, щенка и котёнка. Уклоняйся от камней и чертежей по ГОСТу.',
@@ -270,7 +275,7 @@ export function MapHub({
 
           {/* Live Tomsk countdown */}
           <div className="lg:col-span-5">
-            <TomskCountdown onArrivedChange={setArrived} />
+            <TomskCountdown onArrivedChange={(isArrived) => { if (isArrived) onArrived(); }} />
           </div>
         </div>
       </section>
@@ -353,8 +358,16 @@ export function MapHub({
                         setSelectedCity(stop.id);
                       }
                     }}
-                    className="cursor-pointer rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d9b675]"
+                    className="group cursor-pointer focus:outline-none focus-visible:outline-none"
                   >
+                    <circle
+                      r="24"
+                      fill="none"
+                      stroke="#d9b675"
+                      strokeWidth="1.5"
+                      strokeDasharray="3 3"
+                      className="opacity-0 transition-opacity group-focus-visible:opacity-90"
+                    />
                     <circle
                       r={isSelected ? 18 : 13}
                       fill={isSelected ? 'rgba(217, 182, 117, 0.2)' : 'rgba(166, 58, 75, 0.14)'}
