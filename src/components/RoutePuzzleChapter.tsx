@@ -242,7 +242,7 @@ export function RoutePuzzleChapter({
               <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#d9b675]" />
               <p className="text-sm text-[#ece8f2]">
                 {evalResult.solved
-                  ? 'Маршрут собран: состав доедет до Томска к 30 декабря. «Билет в Томск» твой.'
+                  ? 'Маршрут собран: автобус доедет до Томска к 30 декабря. «Билет в Томск» твой.'
                   : 'Маршрут уже был собран. «Билет в Томск» ждёт на ёлке.'}
               </p>
             </div>
