@@ -124,7 +124,7 @@ export function ArcadeChapter({
     playerXRef.current = LOGICAL_W / 2;
     itemsRef.current = [];
     floatsRef.current = [];
-    spawnAccumRef.current = 0.25;
+    spawnAccumRef.current = 0.9;
     setScore(0);
     setLives(ARCADE_MAX_LIVES);
     setAllergyFlash(false);

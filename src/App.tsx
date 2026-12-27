@@ -256,7 +256,9 @@ export default function App() {
   };
 
   const navigateRef = useRef(navigate);
-  navigateRef.current = navigate;
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
 
   useEffect(() => {
     const onPopState = () => {

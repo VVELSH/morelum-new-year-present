@@ -275,15 +275,12 @@ export function SortChapter({
                   ? 'Берём в вечер →'
                   : dragOffsetX < -20
                     ? '← Оставляем'
-                    : `Карточка ${index + 1}/${deck.length} · ${score} из ${SORT_TARGET_SCORE}`}
+                    : `Карточка ${index + 1} из ${deck.length}`}
               </p>
               <h2 className="mt-3 text-3xl font-semibold text-[#ece8f2] sm:text-4xl">
                 {currentCard.title}
               </h2>
               <p className="mt-2 text-sm text-[#b6b0c9]">{currentCard.detail}</p>
-              <p className="mt-4 font-mono text-[10px] text-[#7c7692]">
-                ← Оставляем · Берём →
-              </p>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">

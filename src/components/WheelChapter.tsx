@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Check, ArrowRight, RotateCw, Copy} from 'lucide-react';
+import {Check, ArrowRight, ArrowUp, RotateCw, Copy} from 'lucide-react';
 import {CERTIFICATES, type CertificateItem} from '../data/questContent';
 import {
   WHEEL_REQUIRED_SPINS,
@@ -63,6 +63,7 @@ export function WheelChapter({
   const timerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const pendingPrizeRef = useRef<CertificateItem | null>(null);
+  const wheelCardRef = useRef<HTMLDivElement | null>(null);
   const onWinRef = useRef(onWinCertificate);
 
   useEffect(() => {
@@ -182,7 +183,7 @@ export function WheelChapter({
 
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Wheel column */}
-        <div className="surface-card flex flex-col items-center rounded-2xl p-6 lg:col-span-6">
+        <div ref={wheelCardRef} className="surface-card flex scroll-mt-[calc(3.5rem+env(safe-area-inset-top)+1rem)] flex-col items-center rounded-2xl p-6 lg:col-span-6">
           <div className="relative mx-auto aspect-square w-full max-w-[380px]">
             {/* Top pointer */}
             <div
@@ -353,18 +354,24 @@ export function WheelChapter({
                     key={cert.id}
                     className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center ${
                       isUsed
-                        ? 'border-white/8 bg-[#141120] opacity-65'
+                        ? 'border-white/10 bg-[#141120]'
                         : isLatest
                           ? 'border-[#d9b675]/65 bg-[#261f3a]'
                           : 'border-white/12 bg-[#1e1830]'
                     }`}
                   >
                     <div>
-                      <p className="font-mono text-[11px] text-[#d9b675]">
+                      <p className={`font-mono text-[11px] ${isUsed ? 'text-[#9e98b4]' : 'text-[#d9b675]'}`}>
                         {cert.code}
-                        {isLatest && !isUsed ? ' · только что выпал' : ''}
+                        {isUsed ? ' · использован' : isLatest ? ' · только что выпал' : ''}
                       </p>
-                      <h3 className={`mt-0.5 text-lg font-semibold ${isUsed ? 'line-through text-[#9e98b4]' : 'text-[#ece8f2]'}`}>
+                      <h3
+                        className={`mt-0.5 text-lg font-semibold ${
+                          isUsed
+                            ? 'text-[#b6b0c9] line-through decoration-[#a8a2bc]/70'
+                            : 'text-[#ece8f2]'
+                        }`}
+                      >
                         {cert.title}
                       </h3>
                       <p className="mt-0.5 text-xs leading-relaxed text-[#a8a2bc]">
@@ -401,6 +408,21 @@ export function WheelChapter({
                 );
               })}
             </ul>
+          )}
+
+          {wonIds.length >= 3 && (
+            <div className="mt-4 flex justify-center lg:hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  wheelCardRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
+                }
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/15 px-4 py-1.5 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2]"
+              >
+                <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
+                К колесу
+              </button>
+            </div>
           )}
         </div>
       </div>

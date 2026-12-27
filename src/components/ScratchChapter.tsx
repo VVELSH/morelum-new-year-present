@@ -56,26 +56,28 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(120, Math.round(rect.width || 340));
       const cssH = Math.max(80, Math.round(rect.height || 176));
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       if (hasScratchedRef.current) {
-        if (cssW === sizeRef.current.w && cssH === sizeRef.current.h) return;
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (cssW === sizeRef.current.w && cssH === sizeRef.current.h && canvas.width === targetW && canvas.height === targetH) return;
         let holesMask: HTMLCanvasElement | null = null;
         if (canvas.width > 0 && canvas.height > 0) {
           holesMask = document.createElement('canvas');
-          holesMask.width = cssW;
-          holesMask.height = cssH;
+          holesMask.width = targetW;
+          holesMask.height = targetH;
           const mctx = holesMask.getContext('2d');
           if (mctx) {
             mctx.fillStyle = '#000';
-            mctx.fillRect(0, 0, cssW, cssH);
+            mctx.fillRect(0, 0, targetW, targetH);
             mctx.globalCompositeOperation = 'destination-out';
-            mctx.drawImage(canvas, 0, 0, cssW, cssH);
+            mctx.drawImage(canvas, 0, 0, targetW, targetH);
             mctx.globalCompositeOperation = 'source-over';
           }
         }
         sizeRef.current = {w: cssW, h: cssH};
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.round(cssW * dpr);
-        canvas.height = Math.round(cssH * dpr);
+        canvas.width = targetW;
+        canvas.height = targetH;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawFreshCover(cssW, cssH);
         if (holesMask) {
@@ -86,7 +88,6 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
         return;
       }
       sizeRef.current = {w: cssW, h: cssH};
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(cssW * dpr);
       canvas.height = Math.round(cssH * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -131,7 +132,10 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     const y = ((clientY - rect.top) / rect.height) * h;
 
     hasScratchedRef.current = true;
+    ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    ctx.strokeStyle = '#000';
     const prev = lastPointRef.current;
     if (prev) {
       ctx.lineWidth = 52;
@@ -146,7 +150,7 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
       ctx.arc(x, y, 26, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
     lastPointRef.current = {x, y};
 
     strokeCountRef.current += 1;

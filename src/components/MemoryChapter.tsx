@@ -176,8 +176,8 @@ export function MemoryChapter({
         </div>
       </div>
 
-      <div className="surface-card rounded-2xl p-4 sm:p-6">
-        <div className="mx-auto grid max-w-2xl grid-cols-4 gap-2.5 sm:gap-3.5">
+      <div className="surface-card rounded-2xl p-3 sm:p-6">
+        <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1.5 sm:gap-3.5">
           {deck.map((card) => {
             const isMatched = matched.includes(card.pairId);
             const isOpen = isMatched || flipped.includes(card.uid);
@@ -191,7 +191,7 @@ export function MemoryChapter({
                 data-testid={`memory-card-${card.pairId}`}
                 aria-label={isOpen ? `${pair.label}: ${pair.hint}` : 'Закрытая карточка архива'}
                 onClick={() => handleFlip(card)}
-                className={`flex h-[84px] flex-col items-center justify-center overflow-hidden rounded-xl border p-1.5 text-center transition-colors min-[400px]:h-[104px] min-[400px]:p-2 sm:h-[124px] ${
+                className={`flex h-[84px] flex-col items-center justify-center overflow-hidden rounded-xl border px-1 py-1.5 text-center transition-colors min-[360px]:h-[104px] sm:h-[124px] sm:p-2 ${
                   isMatched
                     ? 'border-[#d9b675]/55 bg-[#261f3a]'
                     : isOpen
@@ -202,10 +202,10 @@ export function MemoryChapter({
                 {isOpen ? (
                   <div className="flex max-w-full flex-col items-center gap-1">
                     <PairIcon pair={pair} />
-                    <span className="max-w-full truncate text-[9.5px] font-semibold leading-tight text-[#ece8f2] min-[400px]:text-[11px] sm:text-xs">
+                    <span className="max-w-full truncate text-[9px] font-semibold leading-tight tracking-[-0.015em] text-[#ece8f2] min-[360px]:text-[9.5px] sm:text-xs sm:tracking-normal">
                       {pair.label}
                     </span>
-                    <span className="hidden max-w-full truncate text-[9.5px] leading-tight text-[#a8a2bc] min-[400px]:block sm:text-[10px]">
+                    <span className="hidden max-w-full text-[8px] leading-[1.15] tracking-[-0.015em] text-[#a8a2bc] min-[360px]:block sm:truncate sm:text-[10px] sm:tracking-normal">
                       {pair.hint}
                     </span>
                   </div>
