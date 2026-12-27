@@ -14,6 +14,20 @@ import {copyText} from '../utils/clipboard';
 
 const MIN_ORNAMENTS_FOR_LETTER = 3;
 
+const SLOT_LABELS: Record<string, string> = {
+  top: 'верхушку ёлки',
+  s1: 'верхнюю левую ветку',
+  s2: 'верхнюю правую ветку',
+  s3: 'среднюю левую ветку',
+  s4: 'среднюю ветку слева от центра',
+  s5: 'среднюю ветку справа от центра',
+  s6: 'среднюю правую ветку',
+  s7: 'нижнюю левую ветку',
+  s8: 'нижнюю ветку слева от центра',
+  s9: 'нижнюю ветку справа от центра',
+  s10: 'нижнюю правую ветку',
+};
+
 const GARLAND_BULBS: Array<{x: number; y: number; color: string}> = [
   {x: 164, y: 141, color: '#f3d48c'},
   {x: 200, y: 148, color: '#e89ba6'},
@@ -425,35 +439,36 @@ export function FinaleChapter({
             Ёлка желаний и письмо
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
-            Выбери игрушку справа и нажми на свободный огонёк на ёлке
+            Выбери игрушку <span className="lg:hidden">снизу</span>
+            <span className="hidden lg:inline">справа</span> и нажми на свободный огонёк на ёлке
             <span className="hidden sm:inline"> (или перетащи её)</span>. Нажми на занятую игрушку
             без выбора в коробке, чтобы снять её.
           </p>
         </div>
 
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-col items-start gap-1.5 sm:w-auto sm:items-end">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <button
               ref={saveCardBtnRef}
               type="button"
               onClick={handleDownloadCard}
               disabled={cardGenerating}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2.5 text-sm font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 disabled:opacity-60 whitespace-nowrap"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#d9b675]/45 px-3 py-2.5 text-xs font-medium text-[#d9b675] transition-colors hover:bg-[#d9b675]/10 disabled:opacity-60 whitespace-nowrap sm:px-4 sm:text-sm"
             >
-              <Download aria-hidden="true" className="h-4 w-4" />
+              <Download aria-hidden="true" className="h-4 w-4 shrink-0" />
               {cardGenerating
                 ? 'Собираю...'
                 : cardSaved
-                  ? 'Открытка скачана'
-                  : 'Сохранить открытку'}
+                  ? 'Скачана'
+                  : 'Открытка'}
             </button>
             <button
               type="button"
               onClick={onFireworks}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#a63a4b] px-3 py-2.5 text-xs font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659] whitespace-nowrap sm:px-5 sm:text-sm"
             >
-              <Sparkles aria-hidden="true" className="h-4 w-4" />
-              Запустить салют
+              <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0" />
+              Салют
             </button>
           </div>
           {cardError && (
@@ -566,7 +581,7 @@ export function FinaleChapter({
                         ? selectedOrnamentId
                           ? `Заменить игрушку ${placedOrn.label}`
                           : `Снять игрушку ${placedOrn.label}`
-                        : `Повесить игрушку на ветку ${slot.id}`
+                        : `Повесить игрушку на ${SLOT_LABELS[slot.id] ?? 'ветку ёлки'}`
                     }
                     onClick={() => handleSlotClick(slot.id)}
                     onDragOver={(e) => e.preventDefault()}
@@ -620,18 +635,31 @@ export function FinaleChapter({
                   Желание на 2027 год
                 </p>
                 <p className="mt-1 text-sm italic text-[#ece8f2]">«{wishText}»</p>
-                <button
-                  type="button"
-                  onClick={handleCopyWish}
-                  className="mt-2.5 inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2]"
-                >
-                  <Copy aria-hidden="true" className="h-3 w-3" />
-                  {wishCopyStatus === 'ok'
-                    ? 'Скопировано для Тоши'
-                    : wishCopyStatus === 'fail'
-                      ? 'Не вышло скопировать'
-                      : 'Скопировать для Тоши'}
-                </button>
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyWish}
+                    className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2]"
+                  >
+                    <Copy aria-hidden="true" className="h-3 w-3" />
+                    {wishCopyStatus === 'ok'
+                      ? 'Скопировано для Тоши'
+                      : wishCopyStatus === 'fail'
+                        ? 'Не вышло скопировать'
+                        : 'Скопировать для Тоши'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveWish('');
+                      setDraftWish('');
+                      setWishSavedNotice(false);
+                    }}
+                    className="inline-flex min-h-[30px] items-center rounded-lg px-2 py-1 text-[11px] text-[#9e98b4] transition-colors hover:text-[#ece8f2]"
+                  >
+                    Убрать
+                  </button>
+                </div>
               </div>
             )}
           </div>

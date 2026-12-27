@@ -89,7 +89,6 @@ export function isPasswordValid(raw: string): boolean {
     numericCompact === '192026' ||
     numericCompact === '1092026' ||
     numericCompact === '010926' ||
-    numericCompact === '1926' ||
     numericCompact === '20260901'
   ) {
     return true;

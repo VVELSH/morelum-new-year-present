@@ -146,9 +146,11 @@ export function WheelChapter({
     <section className="space-y-8 pb-16 animate-fade-up">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-mono text-xs text-[#d9b675]">
-            Часть 04 · круток: {spinsUsed} (для ключа нужно {WHEEL_REQUIRED_SPINS}) · собрано{' '}
-            {wonIds.length}/{CERTIFICATES.length}
+          <p className="font-mono text-xs leading-relaxed text-[#d9b675]">
+            Часть 04 · круток: {spinsUsed} (для ключа нужно {WHEEL_REQUIRED_SPINS}) ·{' '}
+            <span className="whitespace-nowrap">
+              собрано {wonIds.length}/{CERTIFICATES.length}
+            </span>
           </p>
           <h1 className="mt-2 text-4xl font-semibold text-[#ece8f2] sm:text-5xl">
             Колесо Династии
@@ -237,7 +239,7 @@ export function WheelChapter({
                         x={textPos.x}
                         y={textPos.y}
                         fill={isWon ? '#d9b675' : '#ece8f2'}
-                        fontSize={rimLines.length > 1 ? '11' : '12'}
+                        fontSize={rimLines.length > 1 ? '10.5' : '12'}
                         fontFamily="Manrope, sans-serif"
                         fontWeight="600"
                         textAnchor="middle"
@@ -249,7 +251,7 @@ export function WheelChapter({
                             <tspan
                               key={line}
                               x={textPos.x}
-                              dy={li === 0 ? '-0.45em' : '1.15em'}
+                              dy={li === 0 ? '-0.6em' : '1.3em'}
                             >
                               {line}
                             </tspan>
@@ -309,14 +311,14 @@ export function WheelChapter({
 
         {/* Coupon wallet */}
         <div className="surface-card rounded-2xl p-6 lg:col-span-6">
-          <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h2 className="text-2xl font-semibold text-[#ece8f2]">Твои сертификаты</h2>
               <p className="mt-1 text-xs text-[#9e98b4]">
                 Сохраняются в браузере. Можно отмечать использованные.
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end sm:gap-1.5">
               <span className="font-mono text-xs text-[#d9b675]">
                 {wonIds.length}/{CERTIFICATES.length}
               </span>
@@ -324,7 +326,7 @@ export function WheelChapter({
                 <button
                   type="button"
                   onClick={handleCopyAllCoupons}
-                  className="inline-flex min-h-[28px] items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2] whitespace-nowrap"
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/45 hover:text-[#ece8f2] whitespace-nowrap"
                 >
                   <Copy aria-hidden="true" className="h-3 w-3" />
                   {copiedId === '__all__'

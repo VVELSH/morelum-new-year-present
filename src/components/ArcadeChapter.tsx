@@ -345,11 +345,14 @@ export function ArcadeChapter({
       ctx.fillRect(-6.5, -2.2, 13, 4.4);
       ctx.restore();
 
-      // Floating score popups
+      // Floating score popups (frozen while paused)
+      const isPaused = gameStateRef.current === 'PAUSED';
       const aliveFloats: FloatingText[] = [];
       for (const fl of floatsRef.current) {
-        fl.y -= 36 * dt;
-        fl.life -= 1.45 * dt;
+        if (!isPaused) {
+          fl.y -= 36 * dt;
+          fl.life -= 1.45 * dt;
+        }
         if (fl.life <= 0) continue;
         ctx.save();
         ctx.globalAlpha = Math.max(0, fl.life);
@@ -510,14 +513,17 @@ export function ArcadeChapter({
 
       renderScene(dt);
 
-      if (gameStateRef.current === 'PLAYING' || floatsRef.current.length > 0) {
+      if (
+        gameStateRef.current === 'PLAYING' ||
+        (gameStateRef.current !== 'PAUSED' && floatsRef.current.length > 0)
+      ) {
         rafId = window.requestAnimationFrame(frame);
       } else {
         rafId = null;
       }
     };
 
-    if (gameState === 'PLAYING' || floatsRef.current.length > 0) {
+    if (gameState === 'PLAYING' || (gameState !== 'PAUSED' && floatsRef.current.length > 0)) {
       lastTime = performance.now();
       rafId = window.requestAnimationFrame(frame);
     } else {
@@ -538,6 +544,18 @@ export function ArcadeChapter({
       }
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
         keysRef.current.right = true;
+      }
+      if (
+        (e.key === ' ' || e.key === 'Enter') &&
+        !e.repeat &&
+        (gameStateRef.current === 'TITLE_MENU' ||
+          gameStateRef.current === 'VICTORY' ||
+          gameStateRef.current === 'GAME_OVER')
+      ) {
+        if (target && target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        startGame();
+        return;
       }
       if (
         (e.key === ' ' || e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') &&
@@ -583,7 +601,7 @@ export function ArcadeChapter({
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', resetKeysAndPauseIfHidden);
     };
-  }, [togglePause]);
+  }, [startGame, togglePause]);
 
   const updatePaddleFromClientX = (clientX: number) => {
     const canvas = canvasRef.current;
@@ -667,6 +685,17 @@ export function ArcadeChapter({
           </div>
         </div>
 
+        {/* Score progress bar */}
+        <div
+          aria-hidden="true"
+          className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-white/8"
+        >
+          <div
+            className="h-full rounded-full bg-[#d9b675] transition-[width] duration-150 ease-out"
+            style={{width: `${Math.min(100, (score / ARCADE_TARGET_SCORE) * 100)}%`}}
+          />
+        </div>
+
         {/* Canvas arena */}
         <div
           className={`relative mx-auto overflow-hidden rounded-xl border transition-colors ${
@@ -701,14 +730,24 @@ export function ArcadeChapter({
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e1320]/82 p-6 text-center">
               <h2 className="text-3xl font-semibold text-[#ece8f2]">Пауза</h2>
               <p className="mt-2 text-xs text-[#c6c0d8]">Игра ждёт, когда ты вернёшься.</p>
-              <button
-                type="button"
-                onClick={togglePause}
-                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-6 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
-              >
-                <Play aria-hidden="true" className="h-4 w-4" />
-                Продолжить
-              </button>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#a63a4b] px-6 py-2.5 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
+                >
+                  <Play aria-hidden="true" className="h-4 w-4" />
+                  Продолжить
+                </button>
+                <button
+                  type="button"
+                  onClick={startGame}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+                >
+                  <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                  Начать заново
+                </button>
+              </div>
             </div>
           )}
 
@@ -804,10 +843,25 @@ export function ArcadeChapter({
             <button
               type="button"
               aria-label="Двигать влево"
-              onPointerDown={() => (keysRef.current.left = true)}
-              onPointerUp={() => (keysRef.current.left = false)}
-              onPointerLeave={() => (keysRef.current.left = false)}
-              onPointerCancel={() => (keysRef.current.left = false)}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                keysRef.current.left = true;
+              }}
+              onPointerUp={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                keysRef.current.left = false;
+              }}
+              onPointerCancel={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                keysRef.current.left = false;
+              }}
+              onLostPointerCapture={() => {
+                keysRef.current.left = false;
+              }}
               className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2] transition-transform active:scale-95 active:bg-[#31284a]"
             >
               <ArrowLeft aria-hidden="true" className="h-5 w-5" />
@@ -815,10 +869,25 @@ export function ArcadeChapter({
             <button
               type="button"
               aria-label="Двигать вправо"
-              onPointerDown={() => (keysRef.current.right = true)}
-              onPointerUp={() => (keysRef.current.right = false)}
-              onPointerLeave={() => (keysRef.current.right = false)}
-              onPointerCancel={() => (keysRef.current.right = false)}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                keysRef.current.right = true;
+              }}
+              onPointerUp={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                keysRef.current.right = false;
+              }}
+              onPointerCancel={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+                keysRef.current.right = false;
+              }}
+              onLostPointerCapture={() => {
+                keysRef.current.right = false;
+              }}
               className="flex h-11 flex-1 touch-none select-none items-center justify-center rounded-xl border border-white/15 bg-[#221c35] text-[#ece8f2] transition-transform active:scale-95 active:bg-[#31284a]"
             >
               <ArrowRight aria-hidden="true" className="h-5 w-5" />

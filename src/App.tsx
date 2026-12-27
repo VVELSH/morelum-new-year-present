@@ -195,7 +195,27 @@ export default function App() {
   const navigate = (chapter: ChapterId, options?: {pushHistory?: boolean}) => {
     const pushHistory = options?.pushHistory !== false;
     setMobileMenuOpen(false);
+
+    if (transitionTimersRef.current.swap !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.swap);
+      transitionTimersRef.current.swap = undefined;
+    }
+    if (transitionTimersRef.current.done !== undefined) {
+      window.clearTimeout(transitionTimersRef.current.done);
+      transitionTimersRef.current.done = undefined;
+    }
+
     if (chapter === activeChapter) {
+      setChapterTransition(null);
+      if (pushHistory && typeof window !== 'undefined') {
+        const nextUrl =
+          chapter === 'map'
+            ? `${window.location.pathname}${window.location.search}`
+            : `${window.location.pathname}${window.location.search}#${chapter}`;
+        if (window.location.hash !== (chapter === 'map' ? '' : `#${chapter}`)) {
+          window.history.replaceState({chapter}, '', nextUrl);
+        }
+      }
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
     }
@@ -206,13 +226,6 @@ export default function App() {
           ? `${window.location.pathname}${window.location.search}`
           : `${window.location.pathname}${window.location.search}#${chapter}`;
       window.history.pushState({chapter}, '', nextUrl);
-    }
-
-    if (transitionTimersRef.current.swap !== undefined) {
-      window.clearTimeout(transitionTimersRef.current.swap);
-    }
-    if (transitionTimersRef.current.done !== undefined) {
-      window.clearTimeout(transitionTimersRef.current.done);
     }
 
     const currIdx = NAV_ITEMS.findIndex((item) => item.id === activeChapter);
@@ -228,6 +241,7 @@ export default function App() {
     });
 
     transitionTimersRef.current.swap = window.setTimeout(() => {
+      transitionTimersRef.current.swap = undefined;
       setActiveChapter(chapter);
       window.scrollTo({top: 0, behavior: 'auto'});
       window.requestAnimationFrame(() => {
@@ -236,18 +250,22 @@ export default function App() {
     }, 270);
 
     transitionTimersRef.current.done = window.setTimeout(() => {
+      transitionTimersRef.current.done = undefined;
       setChapterTransition(null);
     }, 810);
   };
 
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+
   useEffect(() => {
     const onPopState = () => {
       const target = readChapterFromHash();
-      navigate(target, {pushHistory: false});
+      navigateRef.current(target, {pushHistory: false});
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  });
+  }, []);
 
   const handleUnlock = () => {
     soundEngine.unlockAndStartIfEnabled();

@@ -52,6 +52,7 @@ test('password validator accepts September 1, 2026 variants and rejects wrong da
   assert.equal(isPasswordValid('01 сентября'), true);
   assert.equal(isPasswordValid('01.09.26'), true);
   assert.equal(isPasswordValid('29.12.2026'), false);
+  assert.equal(isPasswordValid('1926'), false);
   assert.equal(isPasswordValid(''), false);
   assert.equal(isPasswordValid('1234'), false);
 });

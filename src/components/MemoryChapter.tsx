@@ -28,26 +28,26 @@ function PairIcon({pair}: {pair: MemoryPairDef}) {
         src={pair.id === 'puppy' ? ASSETS.puppy : ASSETS.kitten}
         alt=""
         decoding="async"
-        className="h-11 w-11 rounded-full border border-[#d9b675]/60 object-cover sm:h-12 sm:w-12"
+        className="h-9 w-9 rounded-full border border-[#d9b675]/60 object-cover sm:h-12 sm:w-12"
       />
     );
   }
   if (pair.id === 'ems') {
-    return <HeartPulse aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+    return <HeartPulse aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
   if (pair.id === 'had') {
-    return <Shield aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+    return <Shield aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
   if (pair.id === 'discord') {
-    return <MessageCircle aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+    return <MessageCircle aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
   if (pair.id === 'nsk') {
-    return <MapPin aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+    return <MapPin aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
   }
   if (pair.id === 'vinyl') {
-    return <Disc3 aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: '#9db1d9'}} />;
+    return <Disc3 aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: '#9db1d9'}} />;
   }
-  return <Ticket aria-hidden="true" className="h-8 w-8 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
+  return <Ticket aria-hidden="true" className="h-6 w-6 sm:h-9 sm:w-9" style={{color: pair.accent}} />;
 }
 
 export function MemoryChapter({
@@ -65,15 +65,27 @@ export function MemoryChapter({
   const [locked, setLocked] = useState(false);
   const [roundWon, setRoundWon] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const pendingWinMovesRef = useRef<number | null>(null);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (pendingWinMovesRef.current !== null) {
+        const movesToAward = pendingWinMovesRef.current;
+        pendingWinMovesRef.current = null;
+        onCompleteRef.current(movesToAward);
+      }
     };
   }, []);
 
   const resetGame = () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    pendingWinMovesRef.current = null;
     setDeck(buildMemoryDeck(MEMORY_PAIRS.map((p) => p.id)));
     setFlipped([]);
     setMatched([]);
@@ -99,15 +111,20 @@ export function MemoryChapter({
     const firstCard = deck.find((c) => c.uid === nextFlipped[0]);
     if (firstCard && firstCard.pairId === card.pairId) {
       const nextMatched = [...matched, card.pairId];
+      const wonNow = nextMatched.length === MEMORY_PAIRS.length;
+      if (wonNow) {
+        pendingWinMovesRef.current = nextMoves;
+      }
       soundEngine.playChime('catch');
       timerRef.current = window.setTimeout(() => {
         setMatched(nextMatched);
         setFlipped([]);
         setLocked(false);
-        if (nextMatched.length === MEMORY_PAIRS.length) {
+        if (wonNow) {
+          pendingWinMovesRef.current = null;
           setRoundWon(true);
           soundEngine.playChime('success');
-          onComplete(nextMoves);
+          onCompleteRef.current(nextMoves);
         }
       }, 280);
     } else {
@@ -174,7 +191,7 @@ export function MemoryChapter({
                 data-testid={`memory-card-${card.pairId}`}
                 aria-label={isOpen ? `${pair.label}: ${pair.hint}` : 'Закрытая карточка архива'}
                 onClick={() => handleFlip(card)}
-                className={`flex aspect-[4/4.2] flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
+                className={`flex h-[84px] flex-col items-center justify-center overflow-hidden rounded-xl border p-1.5 text-center transition-colors min-[400px]:h-[104px] min-[400px]:p-2 sm:h-[124px] ${
                   isMatched
                     ? 'border-[#d9b675]/55 bg-[#261f3a]'
                     : isOpen
@@ -183,12 +200,12 @@ export function MemoryChapter({
                 }`}
               >
                 {isOpen ? (
-                  <div className="flex flex-col items-center gap-1.5">
+                  <div className="flex max-w-full flex-col items-center gap-1">
                     <PairIcon pair={pair} />
-                    <span className="text-[11px] font-semibold leading-tight text-[#ece8f2] sm:text-xs">
+                    <span className="max-w-full truncate text-[9.5px] font-semibold leading-tight text-[#ece8f2] min-[400px]:text-[11px] sm:text-xs">
                       {pair.label}
                     </span>
-                    <span className="text-[9.5px] leading-tight text-[#a8a2bc] sm:text-[10px]">
+                    <span className="hidden max-w-full truncate text-[9.5px] leading-tight text-[#a8a2bc] min-[400px]:block sm:text-[10px]">
                       {pair.hint}
                     </span>
                   </div>

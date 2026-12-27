@@ -2,12 +2,21 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowRight, Check, RotateCcw} from 'lucide-react';
 import {
   ROUTE_SOLVED_ROTATIONS,
+  type RouteDir,
   type RouteTileState,
   createInitialRouteBoard,
   createRouteBoard,
   evaluateRouteBoard,
+  getConnectedDirs,
 } from '../utils/questLogic';
 import {soundEngine} from '../utils/soundEngine';
+
+const DIR_LABELS: Record<RouteDir, string> = {
+  0: 'вверх',
+  1: 'вправо',
+  2: 'вниз',
+  3: 'влево',
+};
 
 interface RoutePuzzleChapterProps {
   alreadyWon: boolean;
@@ -205,7 +214,7 @@ export function RoutePuzzleChapter({
       <div className="surface-card rounded-2xl p-3 sm:p-8">
         <div
           className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 sm:gap-2.5"
-          role="grid"
+          role="group"
           aria-label="Поле маршрута 5 на 5 из Барнаула через Новосибирск в Томск"
         >
           {board.map((tile) => {
@@ -213,13 +222,16 @@ export function RoutePuzzleChapter({
             const isFixed = Boolean(tile.fixed);
             const isStone = tile.shape === 'stone';
             const isEmpty = tile.shape === 'empty';
+            const dirsText = getConnectedDirs(tile.shape, tile.rotation)
+              .map((d) => DIR_LABELS[d])
+              .join(' и ');
             const label = isStone
               ? 'Камень на дороге, не поворачивается'
               : isEmpty
                 ? 'Заснеженное поле'
                 : tile.cityLabel
                   ? `${tile.cityLabel} (закреплено)`
-                  : `Плитка пути ${tile.col + 1}-${tile.row + 1}, нажми чтобы повернуть`;
+                  : `Плитка пути ${tile.col + 1}-${tile.row + 1}, соединяет ${dirsText}${isConnected ? ', подключена' : ''}, нажми чтобы повернуть`;
 
             return (
               <button

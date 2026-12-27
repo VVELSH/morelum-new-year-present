@@ -30,8 +30,15 @@ function TomskCountdown({onArrivedChange}: {onArrivedChange: (arrived: boolean) 
 
   return (
     <div className="rounded-xl border border-white/12 bg-[#111021]/85 p-5 sm:p-6">
-      <p className="font-mono text-xs tracking-[0.1em] text-[#a8a2bc]">
-        {countdown.arrived ? 'Томск · 30 декабря' : 'Приезд в Томск · 30 декабря, 06:50'}
+      <p className="font-mono text-xs leading-relaxed tracking-[0.1em] text-[#a8a2bc]">
+        {countdown.arrived ? (
+          'Томск · 30 декабря'
+        ) : (
+          <>
+            Приезд в Томск ·{' '}
+            <span className="whitespace-nowrap">30 декабря, 06:50</span>
+          </>
+        )}
       </p>
       {countdown.arrived ? (
         <div className="mt-4">
@@ -245,8 +252,11 @@ export function MapHub({
 
         <div className="relative z-10 grid gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
-            <p className="font-mono text-xs tracking-[0.14em] text-[#d9b675]">
-              Зимний квест для Ани · собрано ключей: {keyStatus.count} из {keyStatus.total}
+            <p className="font-mono text-xs leading-relaxed tracking-[0.14em] text-[#d9b675]">
+              Зимний квест для Ани ·{' '}
+              <span className="whitespace-nowrap">
+                собрано ключей: {keyStatus.count} из {keyStatus.total}
+              </span>
             </p>
             <h1 className="mt-3 text-4xl font-semibold leading-[1.08] text-[#ece8f2] sm:text-5xl lg:text-6xl">
               От просьбы отдать отдел до Нового года в Томске

@@ -130,11 +130,19 @@ export function SortChapter({
   );
 
   useEffect(() => {
-    if (phase !== 'PLAYING' || keyboardBlocked) return;
+    if (keyboardBlocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.body.style.overflow === 'hidden') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (phase !== 'PLAYING') {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && target?.tagName !== 'BUTTON') {
+          e.preventDefault();
+          startRound();
+        }
+        return;
+      }
+      if (e.repeat) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handleChoice('drop');
@@ -145,7 +153,7 @@ export function SortChapter({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, keyboardBlocked, handleChoice]);
+  }, [phase, keyboardBlocked, handleChoice, startRound]);
 
   return (
     <section className="space-y-8 pb-16 animate-fade-up" data-state={phase}>
@@ -230,7 +238,10 @@ export function SortChapter({
                 dragOffsetRef.current = offset;
                 setDragOffsetX(offset);
               }}
-              onPointerUp={() => {
+              onPointerUp={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
                 if (swipeStartXRef.current === null) return;
                 const dx = dragOffsetRef.current;
                 swipeStartXRef.current = null;
@@ -239,7 +250,10 @@ export function SortChapter({
                 if (dx <= -65) handleChoice('drop');
                 else if (dx >= 65) handleChoice('keep');
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
                 swipeStartXRef.current = null;
                 dragOffsetRef.current = 0;
                 setDragOffsetX(0);
@@ -261,7 +275,7 @@ export function SortChapter({
                   ? 'Берём в вечер →'
                   : dragOffsetX < -20
                     ? '← Оставляем'
-                    : `Карточка ${index + 1} · ${score} из ${SORT_TARGET_SCORE}`}
+                    : `Карточка ${index + 1}/${deck.length} · ${score} из ${SORT_TARGET_SCORE}`}
               </p>
               <h2 className="mt-3 text-3xl font-semibold text-[#ece8f2] sm:text-4xl">
                 {currentCard.title}

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Check, MailOpen, Mail, X, ArrowRight} from 'lucide-react';
-import {ENVELOPES, type EnvelopeItem} from '../data/questContent';
+import {ENVELOPES, type EnvelopeItem, getEnvelopeDisplay} from '../data/questContent';
 
 interface EnvelopesChapterProps {
   openedIds: string[];
@@ -22,19 +22,8 @@ export function EnvelopesChapter({
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
 
-  const getDisplayEnvelope = (env: EnvelopeItem): EnvelopeItem => {
-    if (env.id !== 'env-3' || !arrivalPassed) return env;
-    return {
-      ...env,
-      body: env.body.map((p) =>
-        p.replace(
-          'четвёртая случится 30 декабря в 06:50 утра.',
-          'четвёртая встреча в Томске уже наступила.',
-        ),
-      ),
-      footnote: 'Утро 30-го мы уже встретили вместе.',
-    };
-  };
+  const getDisplayEnvelope = (env: EnvelopeItem): EnvelopeItem =>
+    getEnvelopeDisplay(env, arrivalPassed);
 
   const closeModal = () => {
     setActiveEnvelope(null);
