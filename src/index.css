@@ -295,11 +295,6 @@
     display: none !important;
   }
 
-  .snow-flake {
-    animation: none !important;
-    opacity: 0 !important;
-  }
-
   html {
     scroll-behavior: auto;
   }
