@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_PROGRESS,
+  ROUTE_SOLVED_ROTATIONS,
   buildMemoryDeck,
   circleHitsPaddle,
   clampPlayerX,
@@ -163,28 +164,27 @@ test('buildMemoryDeck creates balanced shuffled pairs', () => {
 
 test('evaluateRouteBoard detects unsolved initial board, scenery tiles, replay shuffle, and solved route', () => {
   const initial = createInitialRouteBoard();
+  assert.equal(initial.length, 25);
   const res0 = evaluateRouteBoard(initial);
   assert.equal(res0.solved, false);
   assert.equal(res0.reachedGoal, false);
-  assert.equal(initial.find((t) => t.id === '1-2')?.shape, 'empty');
-  assert.equal(initial.find((t) => t.id === '2-2')?.fixed, true);
+  assert.equal(initial.find((t) => t.id === '1-1')?.shape, 'empty');
+  assert.equal(initial.find((t) => t.id === '2-3')?.fixed, true);
+  assert.equal(initial.filter((t) => !t.fixed).length, 12);
 
   const shuffled = createRouteBoard(true, () => 0.5);
   assert.equal(evaluateRouteBoard(shuffled).solved, false);
 
   const solvedBoard = initial.map((tile) => {
-    if (tile.id === '0-0') return {...tile, rotation: 1}; // E-S
-    if (tile.id === '1-0') return {...tile, rotation: 1}; // E-W
-    if (tile.id === '3-0') return {...tile, rotation: 2}; // S-W
-    if (tile.id === '0-1') return {...tile, rotation: 0}; // N-S
-    if (tile.id === '3-1') return {...tile, rotation: 0}; // N-S
-    return tile;
+    const solvedRot = ROUTE_SOLVED_ROTATIONS[tile.id];
+    return solvedRot !== undefined ? {...tile, rotation: solvedRot} : tile;
   });
 
   const res1 = evaluateRouteBoard(solvedBoard);
   assert.equal(res1.reachedCheckpoint, true);
   assert.equal(res1.reachedGoal, true);
   assert.equal(res1.solved, true);
+  assert.equal(res1.connectedIds.length, 15);
 });
 
 test('resolveSortChoice handles correct picks, mistakes, victory, and game over', () => {

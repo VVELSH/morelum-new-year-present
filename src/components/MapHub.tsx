@@ -127,7 +127,7 @@ export function MapHub({
       id: 'route',
       index: '06',
       title: 'Собери дорогу',
-      meta: keyStatus.route ? 'Маршрут готов' : '4×3 плитки',
+      meta: keyStatus.route ? 'Маршрут готов' : '5×5 плиток',
       reward: 'Ключ: Билет',
       done: keyStatus.route,
       summary: 'Проложи путь от Барнаула через Новосибирск в Томск в обход камней.',

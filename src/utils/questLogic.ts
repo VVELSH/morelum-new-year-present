@@ -310,7 +310,7 @@ export function buildMemoryDeck(
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Route puzzle mini-game (4x3 grid: Barnaul -> Novosibirsk -> Tomsk)        */
+/*  Route puzzle mini-game (5x5 grid: Barnaul -> Novosibirsk -> Tomsk)        */
 /* -------------------------------------------------------------------------- */
 
 // Directions: 0 = N, 1 = E, 2 = S, 3 = W
@@ -328,8 +328,8 @@ export interface RouteTileState {
   role?: 'start' | 'checkpoint' | 'goal' | 'stone' | 'scenery';
 }
 
-export const ROUTE_COLS = 4;
-export const ROUTE_ROWS = 3;
+export const ROUTE_COLS = 5;
+export const ROUTE_ROWS = 5;
 
 const BASE_DIRS: Record<RouteTileShape, RouteDir[]> = {
   straight: [0, 2], // N-S at rot 0; E-W at rot 1
@@ -351,36 +351,65 @@ export function getConnectedDirs(shape: RouteTileShape, rotation: number): Route
   return BASE_DIRS[shape].map((d) => ((d + rot) % 4) as RouteDir);
 }
 
-const SOLVED_ROTATIONS: Record<string, number> = {
-  '0-0': 1,
-  '1-0': 1,
-  '3-0': 2,
-  '0-1': 0,
-  '3-1': 0,
+export const ROUTE_SOLVED_ROTATIONS: Record<string, number> = {
+  '0-3': 0, // N-S
+  '0-2': 1, // E-S
+  '1-2': 1, // E-W
+  '2-2': 3, // W-N
+  '2-0': 1, // E-S
+  '3-0': 1, // E-W
+  '4-0': 2, // S-W
+  '4-1': 3, // W-N
+  '3-1': 1, // E-S
+  '3-2': 0, // N-S
+  '3-3': 0, // N-E
+  '4-3': 2, // S-W
 };
 
 export function createRouteBoard(
   shuffle: boolean = false,
   randomFn: () => number = Math.random,
 ): RouteTileState[] {
-  // Valid winding path avoids the two stone tiles in row 1:
-  // (0,2) Barnaul [N] -> (0,1) [N-S] -> (0,0) [E-S] -> (1,0) [E-W]
-  // -> (2,0) Novosibirsk [W-E] -> (3,0) [W-S] -> (3,1) [N-S] -> (3,2) Tomsk [N]
+  // Unique winding 15-tile route (12 rotatable tiles) avoiding 5 stone tiles:
+  // (0,4) Barnaul [N] -> (0,3) [N-S] -> (0,2) [E-S] -> (1,2) [E-W] -> (2,2) [W-N]
+  // -> (2,1) Novosibirsk [N-S] -> (2,0) [E-S] -> (3,0) [E-W] -> (4,0) [S-W]
+  // -> (4,1) [W-N] -> (3,1) [E-S] -> (3,2) [N-S] -> (3,3) [N-E] -> (4,3) [S-W]
+  // -> (4,4) Tomsk [N]
   const base: RouteTileState[] = [
-    {id: '0-0', col: 0, row: 0, shape: 'corner', rotation: 3}, // solved: 1 (E-S)
-    {id: '1-0', col: 1, row: 0, shape: 'straight', rotation: 0}, // solved: 1 (E-W)
-    {id: '2-0', col: 2, row: 0, shape: 'straight', rotation: 1, fixed: true, cityLabel: 'Новосибирск', role: 'checkpoint'},
-    {id: '3-0', col: 3, row: 0, shape: 'corner', rotation: 0}, // solved: 2 (S-W)
+    // Row 0
+    {id: '0-0', col: 0, row: 0, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '1-0', col: 1, row: 0, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '2-0', col: 2, row: 0, shape: 'corner', rotation: 3}, // solved: 1 (E-S)
+    {id: '3-0', col: 3, row: 0, shape: 'straight', rotation: 0}, // solved: 1 (E-W)
+    {id: '4-0', col: 4, row: 0, shape: 'corner', rotation: 0}, // solved: 2 (S-W)
 
-    {id: '0-1', col: 0, row: 1, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
-    {id: '1-1', col: 1, row: 1, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
-    {id: '2-1', col: 2, row: 1, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
-    {id: '3-1', col: 3, row: 1, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
+    // Row 1
+    {id: '0-1', col: 0, row: 1, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '1-1', col: 1, row: 1, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '2-1', col: 2, row: 1, shape: 'straight', rotation: 0, fixed: true, cityLabel: 'Новосибирск', role: 'checkpoint'},
+    {id: '3-1', col: 3, row: 1, shape: 'corner', rotation: 3}, // solved: 1 (E-S)
+    {id: '4-1', col: 4, row: 1, shape: 'corner', rotation: 1}, // solved: 3 (W-N)
 
-    {id: '0-2', col: 0, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Барнаул', role: 'start'},
-    {id: '1-2', col: 1, row: 2, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
-    {id: '2-2', col: 2, row: 2, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
-    {id: '3-2', col: 3, row: 2, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Томск', role: 'goal'},
+    // Row 2
+    {id: '0-2', col: 0, row: 2, shape: 'corner', rotation: 2}, // solved: 1 (E-S)
+    {id: '1-2', col: 1, row: 2, shape: 'straight', rotation: 0}, // solved: 1 (E-W)
+    {id: '2-2', col: 2, row: 2, shape: 'corner', rotation: 1}, // solved: 3 (W-N)
+    {id: '3-2', col: 3, row: 2, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
+    {id: '4-2', col: 4, row: 2, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+
+    // Row 3
+    {id: '0-3', col: 0, row: 3, shape: 'straight', rotation: 1}, // solved: 0 (N-S)
+    {id: '1-3', col: 1, row: 3, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '2-3', col: 2, row: 3, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '3-3', col: 3, row: 3, shape: 'corner', rotation: 2}, // solved: 0 (N-E)
+    {id: '4-3', col: 4, row: 3, shape: 'corner', rotation: 0}, // solved: 2 (S-W)
+
+    // Row 4
+    {id: '0-4', col: 0, row: 4, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Барнаул', role: 'start'},
+    {id: '1-4', col: 1, row: 4, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '2-4', col: 2, row: 4, shape: 'stone', rotation: 0, fixed: true, role: 'stone'},
+    {id: '3-4', col: 3, row: 4, shape: 'empty', rotation: 0, fixed: true, role: 'scenery'},
+    {id: '4-4', col: 4, row: 4, shape: 'stub', rotation: 0, fixed: true, cityLabel: 'Томск', role: 'goal'},
   ];
 
   if (!shuffle) return base;
@@ -394,8 +423,8 @@ export function createRouteBoard(
   // Ensure shuffled board never starts already solved
   if (evaluateRouteBoard(board).solved) {
     board = board.map((tile) => {
-      if (tile.id === '0-0') {
-        const solvedRot = SOLVED_ROTATIONS['0-0'];
+      if (tile.id === '0-2') {
+        const solvedRot = ROUTE_SOLVED_ROTATIONS['0-2'];
         return {...tile, rotation: (solvedRot + 2) % 4};
       }
       return tile;

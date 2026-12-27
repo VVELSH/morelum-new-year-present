@@ -170,11 +170,11 @@ export function RoutePuzzleChapter({
         </div>
       </div>
 
-      <div className="surface-card rounded-2xl p-4 sm:p-8">
+      <div className="surface-card rounded-2xl p-3 sm:p-8">
         <div
-          className="mx-auto grid max-w-xl grid-cols-4 gap-2 sm:gap-3"
+          className="mx-auto grid max-w-xl grid-cols-5 gap-1.5 sm:gap-2.5"
           role="grid"
-          aria-label="Поле маршрута из Барнаула через Новосибирск в Томск"
+          aria-label="Поле маршрута 5 на 5 из Барнаула через Новосибирск в Томск"
         >
           {board.map((tile) => {
             const isConnected = connectedSet.has(tile.id);
@@ -211,12 +211,19 @@ export function RoutePuzzleChapter({
               >
                 <TileTrack tile={tile} connected={isConnected} />
                 {tile.cityLabel && (
-                  <span className="pointer-events-none absolute inset-x-1 bottom-1.5 rounded bg-[#0e1320]/85 px-1 py-0.5 text-center font-mono text-[9px] font-medium text-[#ece8f2] sm:text-[10px]">
-                    {tile.cityLabel}
+                  <span className="pointer-events-none absolute inset-x-0.5 bottom-1 rounded bg-[#0e1320]/88 px-0.5 py-0.5 text-center font-mono text-[8.5px] font-medium leading-none text-[#ece8f2] sm:inset-x-1 sm:bottom-1.5 sm:px-1 sm:text-[10px]">
+                    {tile.cityLabel === 'Новосибирск' ? (
+                      <>
+                        <span className="sm:hidden">НСК</span>
+                        <span className="hidden sm:inline">{tile.cityLabel}</span>
+                      </>
+                    ) : (
+                      tile.cityLabel
+                    )}
                   </span>
                 )}
                 {isStone && (
-                  <span className="pointer-events-none absolute inset-x-1 bottom-1.5 text-center font-mono text-[9px] text-[#8f95ad] sm:text-[10px]">
+                  <span className="pointer-events-none absolute inset-x-0.5 bottom-1 text-center font-mono text-[8.5px] leading-none text-[#8f95ad] sm:inset-x-1 sm:bottom-1.5 sm:text-[10px]">
                     камни
                   </span>
                 )}
