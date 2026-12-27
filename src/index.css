@@ -284,15 +284,8 @@
   .animate-fade-up,
   .animate-envelope-pop,
   .animate-shake,
-  .animate-gentle-float,
-  .archive-wipe-forward,
-  .archive-wipe-backward,
-  .archive-stamp-card {
+  .animate-gentle-float {
     animation: none !important;
-  }
-
-  .archive-wipe-overlay {
-    display: none !important;
   }
 
   html {
