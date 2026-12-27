@@ -296,7 +296,7 @@ export function MapHub({
           <div className="overflow-hidden rounded-xl border border-white/10 bg-[#111220] p-4 lg:col-span-8">
             <svg
               viewBox="0 0 690 220"
-              role="img"
+              role="group"
               aria-label="Схема маршрута между Барнаулом, Новосибирском и Томском"
               className="h-auto w-full"
             >

@@ -1,9 +1,9 @@
-import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {type FormEvent, useEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, Share2, X} from 'lucide-react';
 import {
   ASSETS,
-  LETTER_PARAGRAPHS,
+  getLetterParagraphs,
   ORNAMENTS,
   type OrnamentDef,
   TREE_SLOTS,
@@ -240,6 +240,9 @@ export function FinaleChapter({
   const placedCount = Object.keys(placedOrnaments).length;
   const lightsOn = placedCount >= MIN_ORNAMENTS_FOR_LETTER;
   const letterUnlocked = keyStatus.allCollected && lightsOn;
+  const hasEmptySlot = TREE_SLOTS.some((s) => !placedOrnaments[s.id]);
+  const hasUnplacedUnlocked = ORNAMENTS.some((o) => isOrnamentUnlocked(o) && !placedIds.has(o.id));
+  const canFillRemaining = placedCount > 0 && hasEmptySlot && hasUnplacedUnlocked;
 
   const runAutoDecorate = () => {
     const unlocked = ORNAMENTS.filter(isOrnamentUnlocked);
@@ -281,6 +284,10 @@ export function FinaleChapter({
   };
 
   const handleAutoDecorateClick = () => {
+    if (canFillRemaining) {
+      fillRemainingOrnaments();
+      return;
+    }
     if (placedCount > 0 && !confirmAuto) {
       setConfirmAuto(true);
       return;
@@ -314,18 +321,13 @@ export function FinaleChapter({
         keysTotal: keyStatus.total,
         arrivalPassed,
       });
-      setCardSaved(result.downloaded);
+      const isMobileWebView = /iPhone|iPad|iPod|Telegram|FBAN|FBAV|Instagram|VKClient/i.test(
+        navigator.userAgent,
+      );
+      setCardSaved(result.downloaded && !isMobileWebView);
       setCardBlob(result.blob);
-      if (!result.downloaded) {
+      if (!result.downloaded || isMobileWebView) {
         setCardPreviewUrl(result.dataUrl);
-      } else {
-        // Also let mobile WebView users preview/share/long-press if browser ignored download
-        const isMobileWebView = /iPhone|iPad|iPod|Telegram|FBAN|FBAV|Instagram|VKClient/i.test(
-          navigator.userAgent,
-        );
-        if (isMobileWebView) {
-          setCardPreviewUrl(result.dataUrl);
-        }
       }
       if (cardTimerRef.current !== null) window.clearTimeout(cardTimerRef.current);
       cardTimerRef.current = window.setTimeout(() => setCardSaved(false), 2200);
@@ -336,20 +338,23 @@ export function FinaleChapter({
     }
   };
 
-  const canShareFile =
-    Boolean(cardBlob) &&
-    typeof navigator !== 'undefined' &&
-    typeof navigator.canShare === 'function' &&
-    typeof File !== 'undefined' &&
-    (() => {
-      try {
-        return navigator.canShare({
-          files: [new File([cardBlob!], 'arkhiv-ems-otkrytka-2027.png', {type: 'image/png'})],
-        });
-      } catch {
-        return false;
-      }
-    })();
+  const canShareFile = useMemo(() => {
+    if (
+      !cardBlob ||
+      typeof navigator === 'undefined' ||
+      typeof navigator.canShare !== 'function' ||
+      typeof File === 'undefined'
+    ) {
+      return false;
+    }
+    try {
+      return navigator.canShare({
+        files: [new File([cardBlob], 'arkhiv-ems-otkrytka-2027.png', {type: 'image/png'})],
+      });
+    } catch {
+      return false;
+    }
+  }, [cardBlob]);
 
   const handleShareCard = async () => {
     if (!cardBlob) return;
@@ -498,7 +503,7 @@ export function FinaleChapter({
             <svg
               viewBox="0 0 400 410"
               className="h-auto w-full max-w-[400px]"
-              role="img"
+              role="group"
               aria-label="Интерактивная новогодняя ёлка с местами для одиннадцати игрушек"
             >
               {/* Soft glow behind tree */}
@@ -663,7 +668,7 @@ export function FinaleChapter({
                     className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#d9b675]/35 px-2.5 text-xs font-medium text-[#d9b675] hover:bg-[#d9b675]/10"
                   >
                     <Wand2 aria-hidden="true" className="h-3.5 w-3.5" />
-                    Нарядить
+                    {canFillRemaining ? 'Доукрасить' : 'Нарядить'}
                   </button>
                 )}
                 {placedCount > 0 && (
@@ -778,28 +783,9 @@ export function FinaleChapter({
 
         {letterUnlocked ? (
           <div className="space-y-4 text-[15px] leading-[1.78] text-[#dfd9ec] sm:text-base">
-            {LETTER_PARAGRAPHS.map((paragraph, index) => {
-              const text = arrivalPassed
-                ? paragraph
-                    .replace(
-                      'и сейчас считаю часы до 30 декабря, до 06:50 утра.',
-                      'и рад, что наша четвёртая встреча в Томске уже наступила.',
-                    )
-                    .replace(
-                      'Может, успеем ещё вторую и третью часть до автобуса, а остальные досмотрим уже вместе в Томске.',
-                      'Остальные части уже можно спокойно досматривать вместе в Томске.',
-                    )
-                    .replace(
-                      'Поправляйся скорее, я тебя очень жду.',
-                      'Надеюсь, ты уже чувствуешь себя намного лучше.',
-                    )
-                    .replace(
-                      'доезжай спокойно и до встречи в Томске.',
-                      'спасибо, что ты рядом.',
-                    )
-                : paragraph;
-              return <p key={index}>{text}</p>;
-            })}
+            {getLetterParagraphs(arrivalPassed).map((text, index) => (
+              <p key={index}>{text}</p>
+            ))}
           </div>
         ) : (
           <div className="rounded-xl border border-white/10 bg-[#141122] p-6 text-center">

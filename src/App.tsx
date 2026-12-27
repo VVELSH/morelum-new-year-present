@@ -53,6 +53,14 @@ const NAV_ITEMS: Array<{id: ChapterId; label: string}> = [
   {id: 'finale', label: 'Ёлка'},
 ];
 
+const NAV_IDS = new Set<string>(NAV_ITEMS.map((item) => item.id));
+
+function readChapterFromHash(): ChapterId {
+  if (typeof window === 'undefined') return 'map';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  return NAV_IDS.has(raw) ? (raw as ChapterId) : 'map';
+}
+
 const PROGRESS_ALLOWLISTS: ProgressAllowlists = {
   envelopeIds: ENVELOPES.map((e) => e.id),
   scratchIds: SCRATCH_CARDS.map((c) => c.id),
@@ -79,7 +87,7 @@ function loadInitialProgress(): QuestProgress {
 export default function App() {
   const [progress, setProgress] = useState<QuestProgress>(loadInitialProgress);
   const progressRef = useRef<QuestProgress>(progress);
-  const [activeChapter, setActiveChapter] = useState<ChapterId>('map');
+  const [activeChapter, setActiveChapter] = useState<ChapterId>(() => readChapterFromHash());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [fireworkSignal, setFireworkSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -88,6 +96,7 @@ export default function App() {
     () => getCountdownParts(ARRIVAL_ISO_TOMSK).arrived,
   );
   const headerRef = useRef<HTMLElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
   const transitionIdRef = useRef(0);
   const transitionTimersRef = useRef<{swap?: number; done?: number}>({});
   const toastTimerRef = useRef<number | null>(null);
@@ -146,13 +155,17 @@ export default function App() {
     soundEngine.setEnabled(progress.soundOn);
   }, [progress.soundOn]);
 
-  // Unlock Web Audio automatically on the first real user gesture when sound is ON
+  // Unlock Web Audio automatically on the first non-mute user gesture when sound is ON
   useEffect(() => {
-    const unlock = () => {
+    const unlock = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-sound-toggle="true"]')) return;
       soundEngine.unlockAndStartIfEnabled();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
     };
-    window.addEventListener('pointerdown', unlock, {once: true});
-    window.addEventListener('keydown', unlock, {once: true});
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
@@ -179,11 +192,20 @@ export default function App() {
     };
   }, []);
 
-  const navigate = (chapter: ChapterId) => {
+  const navigate = (chapter: ChapterId, options?: {pushHistory?: boolean}) => {
+    const pushHistory = options?.pushHistory !== false;
     setMobileMenuOpen(false);
     if (chapter === activeChapter) {
       window.scrollTo({top: 0, behavior: 'smooth'});
       return;
+    }
+
+    if (pushHistory && typeof window !== 'undefined') {
+      const nextUrl =
+        chapter === 'map'
+          ? `${window.location.pathname}${window.location.search}`
+          : `${window.location.pathname}${window.location.search}#${chapter}`;
+      window.history.pushState({chapter}, '', nextUrl);
     }
 
     if (transitionTimersRef.current.swap !== undefined) {
@@ -208,12 +230,24 @@ export default function App() {
     transitionTimersRef.current.swap = window.setTimeout(() => {
       setActiveChapter(chapter);
       window.scrollTo({top: 0, behavior: 'auto'});
+      window.requestAnimationFrame(() => {
+        mainRef.current?.focus({preventScroll: true});
+      });
     }, 270);
 
     transitionTimersRef.current.done = window.setTimeout(() => {
       setChapterTransition(null);
     }, 810);
   };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const target = readChapterFromHash();
+      navigate(target, {pushHistory: false});
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  });
 
   const handleUnlock = () => {
     soundEngine.unlockAndStartIfEnabled();
@@ -264,7 +298,7 @@ export default function App() {
     }
   };
 
-  const handleWinCertificate = (id: string) => {
+  const handleWinCertificate = (id: string, silentAward: boolean = false) => {
     const curr = progressRef.current;
     if (!curr.unlocked) return;
     const nextSpins = curr.spinsUsed + 1;
@@ -274,9 +308,17 @@ export default function App() {
     const nextProgress = {...curr, spinsUsed: nextSpins, wonCertificates: nextWon};
     progressRef.current = nextProgress;
     setProgress(nextProgress);
-    if (curr.spinsUsed < WHEEL_REQUIRED_SPINS && nextSpins >= WHEEL_REQUIRED_SPINS) {
+    const unlockedKeyNow = curr.spinsUsed < WHEEL_REQUIRED_SPINS && nextSpins >= WHEEL_REQUIRED_SPINS;
+    const cert = CERTIFICATES.find((c) => c.id === id);
+    if (unlockedKeyNow) {
       soundEngine.playChime('success');
-      showToast('Получен ключ: Корона Династии для ёлки');
+      showToast(
+        silentAward && cert
+          ? `Получен ключ «Корона» и сертификат: «${cert.shortTitle}»`
+          : 'Получен ключ: Корона Династии для ёлки',
+      );
+    } else if (silentAward && cert) {
+      showToast(`Выпал сертификат: «${cert.shortTitle}»`);
     }
   };
 
@@ -391,6 +433,9 @@ export default function App() {
     setToast(null);
     setActiveChapter('map');
     setMobileMenuOpen(false);
+    if (typeof window !== 'undefined' && window.location.hash) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
     window.scrollTo({top: 0, behavior: 'auto'});
   };
 
@@ -477,6 +522,7 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              data-sound-toggle="true"
               onClick={toggleSound}
               aria-label={progress.soundOn ? 'Выключить звук' : 'Включить звук'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-xs font-medium text-[#ece8f2] transition-colors hover:border-[#d9b675]/50 whitespace-nowrap shrink-0"
@@ -545,7 +591,11 @@ export default function App() {
         )}
       </header>
 
-      <main className="relative z-20 mx-auto max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] sm:px-6 sm:pt-[calc(3.5rem+env(safe-area-inset-top)+2.5rem)]">
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        className="relative z-20 mx-auto max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] focus:outline-none sm:px-6 sm:pt-[calc(3.5rem+env(safe-area-inset-top)+2.5rem)]"
+      >
         {activeChapter === 'map' && (
           <MapHub
             keyStatus={keyStatus}

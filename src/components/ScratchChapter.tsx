@@ -25,10 +25,24 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
     if (!ctx) return;
 
     const paintCover = () => {
-      if (hasScratchedRef.current) return;
       const rect = canvas.getBoundingClientRect();
       const cssW = Math.max(120, Math.round(rect.width || 340));
-      const cssH = Math.max(80, Math.round(rect.height || 160));
+      const cssH = Math.max(80, Math.round(rect.height || 176));
+      if (hasScratchedRef.current) {
+        if (cssW === sizeRef.current.w && cssH === sizeRef.current.h) return;
+        const snapshot = document.createElement('canvas');
+        snapshot.width = canvas.width;
+        snapshot.height = canvas.height;
+        const sctx = snapshot.getContext('2d');
+        if (sctx) sctx.drawImage(canvas, 0, 0);
+        sizeRef.current = {w: cssW, h: cssH};
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.drawImage(snapshot, 0, 0, cssW, cssH);
+        return;
+      }
       sizeRef.current = {w: cssW, h: cssH};
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(cssW * dpr);
@@ -147,8 +161,8 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
         )}
       </div>
 
-      <div className="relative h-40 w-full overflow-hidden rounded-xl border border-white/10 bg-[#141122] p-5">
-        <div className="flex h-full flex-col justify-center">
+      <div className="relative flex min-h-[11rem] w-full flex-col justify-center overflow-hidden rounded-xl border border-white/10 bg-[#141122] p-5">
+        <div className="flex flex-col justify-center">
           <h2 className="text-2xl font-semibold text-[#d9b675]">{card.headline}</h2>
           <p className="mt-2 text-sm leading-relaxed text-[#dfd9ec]">{card.note}</p>
         </div>
@@ -156,7 +170,7 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
         <canvas
           ref={canvasRef}
           width={340}
-          height={160}
+          height={176}
           aria-hidden={scratched}
           aria-label={`Защитный слой для ${card.label}`}
           onPointerDown={(e) => {

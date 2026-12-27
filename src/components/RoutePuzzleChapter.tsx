@@ -19,9 +19,11 @@ interface RoutePuzzleChapterProps {
 function TileTrack({
   tile,
   connected,
+  visualTurn,
 }: {
   tile: RouteTileState;
   connected: boolean;
+  visualTurn: number;
 }) {
   const trackColor = connected ? '#d9b675' : '#6f6987';
   const railAccent = connected ? '#f2dfba' : '#8d87a4';
@@ -57,7 +59,7 @@ function TileTrack({
     <svg
       viewBox="0 0 100 100"
       className="h-full w-full transition-transform duration-150"
-      style={{transform: `rotate(${tile.rotation * 90}deg)`}}
+      style={{transform: `rotate(${visualTurn * 90}deg)`}}
       aria-hidden="true"
     >
       {tile.shape === 'straight' && (
@@ -104,6 +106,13 @@ export function RoutePuzzleChapter({
       return solvedRot !== undefined ? {...tile, rotation: solvedRot} : tile;
     });
   });
+  const [visualTurns, setVisualTurns] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const tile of board) {
+      map[tile.id] = tile.rotation;
+    }
+    return map;
+  });
   const [taps, setTaps] = useState(0);
   const [justSolved, setJustSolved] = useState(false);
   const [replaying, setReplaying] = useState(false);
@@ -125,18 +134,30 @@ export function RoutePuzzleChapter({
 
   const handleRotate = (tileId: string) => {
     if (evalResult.solved) return;
+    const target = board.find((t) => t.id === tileId);
+    if (!target || target.fixed) return;
     soundEngine.playChime('tick');
     setBoard((prev) =>
       prev.map((t) =>
         t.id === tileId && !t.fixed ? {...t, rotation: (t.rotation + 1) % 4} : t,
       ),
     );
+    setVisualTurns((prev) => ({
+      ...prev,
+      [tileId]: (prev[tileId] ?? target.rotation) + 1,
+    }));
     setTaps((n) => n + 1);
   };
 
   const resetBoard = () => {
     notifiedSolvedRef.current = false;
-    setBoard(createRouteBoard(true));
+    const nextBoard = createRouteBoard(true);
+    setBoard(nextBoard);
+    const nextTurns: Record<string, number> = {};
+    for (const tile of nextBoard) {
+      nextTurns[tile.id] = tile.rotation;
+    }
+    setVisualTurns(nextTurns);
     setTaps(0);
     setJustSolved(false);
     setReplaying(true);
@@ -222,7 +243,11 @@ export function RoutePuzzleChapter({
                         : 'border-white/12 bg-[#141224] hover:border-[#a63a4b]/60 hover:bg-[#1c172e]'
                 }`}
               >
-                <TileTrack tile={tile} connected={isConnected} />
+                <TileTrack
+                  tile={tile}
+                  connected={isConnected}
+                  visualTurn={visualTurns[tile.id] ?? tile.rotation}
+                />
                 {tile.cityLabel && (
                   <span className="pointer-events-none absolute inset-x-0.5 bottom-1 rounded bg-[#0e1320]/88 px-0.5 py-0.5 text-center font-mono text-[8.5px] font-medium leading-none text-[#ece8f2] sm:inset-x-1 sm:bottom-1.5 sm:px-1 sm:text-[10px]">
                     {tile.cityLabel === 'Новосибирск' ? (

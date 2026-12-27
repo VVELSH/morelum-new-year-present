@@ -283,7 +283,6 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-envelope-pop,
-  .animate-shake,
   .animate-gentle-float {
     animation: none !important;
   }

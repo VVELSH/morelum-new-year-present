@@ -41,7 +41,7 @@ interface WheelChapterProps {
   usedIds: string[];
   spinsUsed: number;
   arrivalPassed: boolean;
-  onWinCertificate: (id: string) => void;
+  onWinCertificate: (id: string, silentAward?: boolean) => void;
   onToggleUsed: (id: string) => void;
   onNextChapter: () => void;
 }
@@ -74,7 +74,7 @@ export function WheelChapter({
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       if (pendingPrizeRef.current) {
-        onWinRef.current(pendingPrizeRef.current.id);
+        onWinRef.current(pendingPrizeRef.current.id, true);
         pendingPrizeRef.current = null;
       }
     };
@@ -345,17 +345,23 @@ export function WheelChapter({
             <ul className="mt-4 space-y-3">
               {CERTIFICATES.filter((c) => wonIds.includes(c.id)).map((cert) => {
                 const isUsed = usedIds.includes(cert.id);
+                const isLatest = latestWin?.id === cert.id;
                 return (
                   <li
                     key={cert.id}
-                    className={`flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                    className={`flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center ${
                       isUsed
                         ? 'border-white/8 bg-[#141120] opacity-65'
-                        : 'border-white/12 bg-[#1e1830]'
+                        : isLatest
+                          ? 'border-[#d9b675]/65 bg-[#261f3a]'
+                          : 'border-white/12 bg-[#1e1830]'
                     }`}
                   >
                     <div>
-                      <p className="font-mono text-[11px] text-[#d9b675]">{cert.code}</p>
+                      <p className="font-mono text-[11px] text-[#d9b675]">
+                        {cert.code}
+                        {isLatest && !isUsed ? ' · только что выпал' : ''}
+                      </p>
                       <h3 className={`mt-0.5 text-lg font-semibold ${isUsed ? 'line-through text-[#9e98b4]' : 'text-[#ece8f2]'}`}>
                         {cert.title}
                       </h3>

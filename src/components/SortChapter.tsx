@@ -257,14 +257,18 @@ export function SortChapter({
               }`}
             >
               <p className="font-mono text-[11px] text-[#9e98b4]">
-                Карточка {index + 1} · {score} из {SORT_TARGET_SCORE}
+                {dragOffsetX > 20
+                  ? 'Берём в вечер →'
+                  : dragOffsetX < -20
+                    ? '← Оставляем'
+                    : `Карточка ${index + 1} · ${score} из ${SORT_TARGET_SCORE}`}
               </p>
               <h2 className="mt-3 text-3xl font-semibold text-[#ece8f2] sm:text-4xl">
                 {currentCard.title}
               </h2>
               <p className="mt-2 text-sm text-[#b6b0c9]">{currentCard.detail}</p>
               <p className="mt-4 font-mono text-[10px] text-[#7c7692]">
-                Свайп влево или вправо
+                ← Оставляем · Берём →
               </p>
             </div>
 
