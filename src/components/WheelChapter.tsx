@@ -244,7 +244,7 @@ export function WheelChapter({
                         fontFamily="Manrope, sans-serif"
                         fontWeight="600"
                         textAnchor="middle"
-                        dominantBaseline="middle"
+                        dominantBaseline="central"
                         transform={`rotate(${textAngle}, ${textPos.x}, ${textPos.y})`}
                       >
                         {rimLines.length > 1 ? (
@@ -269,7 +269,7 @@ export function WheelChapter({
                   x="200"
                   y="200"
                   textAnchor="middle"
-                  dominantBaseline="middle"
+                  dominantBaseline="central"
                   fill="#f8f5fb"
                   fontSize="10"
                   fontFamily="IBM Plex Mono, monospace"

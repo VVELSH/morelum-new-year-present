@@ -185,13 +185,13 @@ export function EnvelopesChapter({
             role="dialog"
             aria-modal="true"
             aria-labelledby="envelope-dialog-title"
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
-            onClick={closeModal}
+            className="fixed inset-0 z-[70] flex items-center justify-center overscroll-contain bg-black/80 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
           >
+            <div aria-hidden="true" className="absolute inset-0 touch-none" onClick={closeModal} />
             <article
               ref={dialogRef}
               onClick={(e) => e.stopPropagation()}
-              className="surface-elevated animate-envelope-pop relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+              className="surface-elevated animate-envelope-pop relative z-10 flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
             >
               <div className="relative shrink-0 px-6 pb-4 pt-6 sm:px-9 sm:pt-8">
                 <button

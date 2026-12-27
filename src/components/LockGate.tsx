@@ -30,13 +30,13 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
   };
 
   return (
-    <main className="relative z-20 flex min-h-[100dvh] w-full items-center justify-center px-4 py-12">
+    <main className="relative z-20 flex min-h-[100dvh] w-full items-center justify-center py-12 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
       <button
         type="button"
         data-sound-toggle="true"
         onClick={onToggleSound}
         aria-label={soundOn ? 'Выключить звук' : 'Включить звук'}
-        className="fixed right-4 top-[max(1rem,env(safe-area-inset-top))] z-30 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-[#120f1e]/80 px-3 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/50 hover:text-[#ece8f2]"
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-30 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-[#120f1e]/80 px-3 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/50 hover:text-[#ece8f2]"
       >
         {soundOn ? (
           <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#d9b675]" />
@@ -63,7 +63,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
         <p className="text-center font-mono text-xs tracking-[0.18em] text-[#a8a2bc]">
           Дело 0109 · для morelum
         </p>
-        <h1 className="mt-2 text-center text-[1.6rem] font-semibold tracking-tight text-[#ece8f2] min-[380px]:whitespace-nowrap min-[380px]:text-[1.75rem] sm:text-[2.35rem]">
+        <h1 className="mt-2 text-center text-[1.52rem] font-semibold tracking-tight text-[#ece8f2] min-[380px]:whitespace-nowrap min-[380px]:text-[1.62rem] sm:text-[2.35rem]">
           Архив EMS · Династия
         </h1>
         <p className="mt-3 text-center text-sm leading-relaxed text-[#a8a2bc]">
@@ -113,7 +113,7 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
                     });
                   }
                 }}
-                className="w-full rounded-xl border border-white/15 bg-[#120f1e] py-3 pl-10 pr-4 font-mono text-sm text-[#ece8f2] placeholder-[#6c6782] transition-colors focus:border-[#d9b675]/60 focus:outline-none"
+                className="w-full rounded-xl border border-white/15 bg-[#120f1e] py-3 pl-10 pr-4 font-mono text-base text-[#ece8f2] placeholder-[#6c6782] transition-colors focus:border-[#d9b675]/60 focus:outline-none sm:text-sm"
               />
             </div>
             {error && (

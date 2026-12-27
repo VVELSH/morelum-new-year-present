@@ -288,6 +288,21 @@ export function ArcadeChapter({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const syncBackingScale = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const displayScale = rect.width > 0 ? (rect.width / LOGICAL_W) * dpr : dpr;
+      const scale = Math.min(3, Math.max(2, displayScale));
+      const targetW = Math.round(LOGICAL_W * scale);
+      const targetH = Math.round(LOGICAL_H * scale);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    };
+    syncBackingScale();
+
     const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
     bgGrad.addColorStop(0, '#0f1426');
     bgGrad.addColorStop(0.65, '#19162d');
@@ -530,7 +545,17 @@ export function ArcadeChapter({
       renderScene(0);
     }
 
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            syncBackingScale();
+            if (rafId === null) renderScene(0);
+          })
+        : null;
+    ro?.observe(canvas);
+
     return () => {
+      ro?.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, [drawItem, gameState]);

@@ -9,8 +9,9 @@ import {
   TREE_SLOTS,
 } from '../data/questContent';
 import {type ChapterId, type KeyStatus} from '../utils/questLogic';
-import {downloadKeepsakeCard} from '../utils/keepsakeCard';
+import {downloadKeepsakeCard, renderKeepsakeCard} from '../utils/keepsakeCard';
 import {copyText} from '../utils/clipboard';
+import {isInAppBrowser, prefersImagePreviewModal} from '../utils/browser';
 
 const MIN_ORNAMENTS_FOR_LETTER = 3;
 
@@ -180,13 +181,25 @@ export function FinaleChapter({
   const [cardError, setCardError] = useState<string | null>(null);
   const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
   const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [cardBlobUrl, setCardBlobUrl] = useState<string | null>(null);
   const [cardGenerating, setCardGenerating] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
+  const inAppWebView = useMemo(() => isInAppBrowser(), []);
   const copyTimerRef = useRef<number | null>(null);
   const cardTimerRef = useRef<number | null>(null);
   const wishTimerRef = useRef<number | null>(null);
   const previewDialogRef = useRef<HTMLDivElement | null>(null);
   const saveCardBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!cardBlob) {
+      setCardBlobUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(cardBlob);
+    setCardBlobUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [cardBlob]);
 
   useEffect(() => {
     return () => {
@@ -327,21 +340,27 @@ export function FinaleChapter({
       if (trimmedDraft && trimmedDraft !== wishText) {
         onSaveWish(trimmedDraft);
       }
-      const result = await downloadKeepsakeCard({
+      const usePreviewOnly = prefersImagePreviewModal();
+      const input = {
         placedOrnaments,
         wishText: effectiveWish,
         wonCertificateIds,
         keysCount: keyStatus.count,
         keysTotal: keyStatus.total,
         arrivalPassed,
-      });
-      const isMobileWebView = /iPhone|iPad|iPod|Telegram|FBAN|FBAV|Instagram|VKClient/i.test(
-        navigator.userAgent,
-      );
-      setCardSaved(result.downloaded && !isMobileWebView);
-      setCardBlob(result.blob);
-      if (!result.downloaded || isMobileWebView) {
-        setCardPreviewUrl(result.dataUrl);
+      };
+      if (usePreviewOnly) {
+        const rendered = await renderKeepsakeCard(input);
+        setCardSaved(false);
+        setCardBlob(rendered.blob);
+        setCardPreviewUrl(rendered.dataUrl);
+      } else {
+        const result = await downloadKeepsakeCard(input);
+        setCardSaved(result.downloaded);
+        setCardBlob(result.blob);
+        if (!result.downloaded) {
+          setCardPreviewUrl(result.dataUrl);
+        }
       }
       if (cardTimerRef.current !== null) window.clearTimeout(cardTimerRef.current);
       cardTimerRef.current = window.setTimeout(() => setCardSaved(false), 2200);
@@ -440,9 +459,8 @@ export function FinaleChapter({
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a8a2bc]">
             Выбери игрушку <span className="lg:hidden">снизу</span>
-            <span className="hidden lg:inline">справа</span> и нажми на свободный огонёк на ёлке
-            <span className="hidden sm:inline"> (или перетащи её)</span>. Нажми на занятую игрушку
-            без выбора в коробке, чтобы снять её.
+            <span className="hidden lg:inline">справа</span> и нажми на свободный огонёк на ёлке.
+            Нажми на занятую игрушку без выбора в коробке, чтобы снять её.
           </p>
         </div>
 
@@ -521,8 +539,15 @@ export function FinaleChapter({
               role="group"
               aria-label="Интерактивная новогодняя ёлка с местами для одиннадцати игрушек"
             >
+              <defs>
+                <radialGradient id="tree-soft-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#d9b675" stopOpacity="0.18" />
+                  <stop offset="55%" stopColor="#d9b675" stopOpacity="0.06" />
+                  <stop offset="100%" stopColor="#d9b675" stopOpacity="0" />
+                </radialGradient>
+              </defs>
               {/* Soft glow behind tree */}
-              <ellipse cx="200" cy="220" rx="125" ry="150" fill="rgba(217, 182, 117, 0.08)" />
+              <ellipse cx="200" cy="220" rx="150" ry="175" fill="url(#tree-soft-glow)" />
               {/* Trunk */}
               <rect x="180" y="340" width="40" height="44" rx="6" fill="#3a2822" />
               {/* Snow mound */}
@@ -669,8 +694,10 @@ export function FinaleChapter({
           {/* Ornament tray */}
           <div className="surface-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-2xl font-semibold text-[#ece8f2]">Коробка с игрушками</h2>
-              <div className="flex items-center gap-2">
+              <h2 className="text-xl font-semibold text-[#ece8f2] whitespace-nowrap xl:text-2xl">
+                Коробка с игрушками
+              </h2>
+              <div className="flex shrink-0 items-center gap-2">
                 {confirmAuto ? (
                   <div className="inline-flex items-center gap-2 rounded-lg border border-[#d9b675]/45 bg-[#191529] px-2.5 py-1 text-[11px]">
                     <span className="text-[#c6c0d8]">Заменить?</span>
@@ -777,7 +804,7 @@ export function FinaleChapter({
               value={draftWish}
               onChange={(e) => setDraftWish(e.target.value)}
               placeholder="Например, меньше поездок и больше вечеров в одном городе..."
-              className="mt-3 w-full resize-none rounded-xl border border-white/15 bg-[#120f1e] p-3 text-sm text-[#ece8f2] placeholder-[#6c6782] focus:border-[#d9b675]/60 focus:outline-none"
+              className="mt-3 w-full resize-none rounded-xl border border-white/15 bg-[#120f1e] p-3 text-base text-[#ece8f2] placeholder-[#6c6782] focus:border-[#d9b675]/60 focus:outline-none sm:text-sm"
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -851,13 +878,13 @@ export function FinaleChapter({
             role="dialog"
             aria-modal="true"
             aria-label="Предпросмотр открытки"
-            onClick={closeCardPreview}
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+            className="fixed inset-0 z-[70] flex items-center justify-center overscroll-contain bg-black/85 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
           >
+            <div aria-hidden="true" className="absolute inset-0 touch-none" onClick={closeCardPreview} />
             <div
               ref={previewDialogRef}
               onClick={(e) => e.stopPropagation()}
-              className="surface-elevated modal-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
+              className="surface-elevated modal-scroll relative z-10 max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
             >
               <button
                 type="button"
@@ -868,7 +895,9 @@ export function FinaleChapter({
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
               <p className="mb-3 pr-10 text-xs leading-relaxed text-[#c6c0d8]">
-                Если открытка не скачалась сама, зажми картинку пальцем и выбери «Сохранить фото».
+                {inAppWebView
+                  ? 'Зажми открытку пальцем, чтобы сохранить фото, или нажми «Поделиться».'
+                  : 'Если открытка не скачалась сама, зажми картинку пальцем и выбери «Сохранить фото».'}
               </p>
               <img
                 src={cardPreviewUrl}
@@ -886,14 +915,16 @@ export function FinaleChapter({
                     Поделиться
                   </button>
                 )}
-                <a
-                  href={cardPreviewUrl}
-                  download="arkhiv-ems-otkrytka-2027.png"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
-                >
-                  <Download aria-hidden="true" className="h-4 w-4" />
-                  Скачать PNG
-                </a>
+                {!inAppWebView && (
+                  <a
+                    href={cardBlobUrl ?? cardPreviewUrl}
+                    download="arkhiv-ems-otkrytka-2027.png"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+                  >
+                    <Download aria-hidden="true" className="h-4 w-4" />
+                    Скачать PNG
+                  </a>
+                )}
               </div>
             </div>
           </div>,

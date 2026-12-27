@@ -155,19 +155,24 @@ export default function App() {
     soundEngine.setEnabled(progress.soundOn);
   }, [progress.soundOn]);
 
-  // Unlock Web Audio automatically on the first non-mute user gesture when sound is ON
+  // Unlock Web Audio automatically on the first valid user gesture when sound is ON
   useEffect(() => {
     const unlock = (e: Event) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-sound-toggle="true"]')) return;
       soundEngine.unlockAndStartIfEnabled();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      if (soundEngine.isRunning()) {
+        window.removeEventListener('click', unlock);
+        window.removeEventListener('touchend', unlock);
+        window.removeEventListener('keydown', unlock);
+      }
     };
-    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('click', unlock);
+    window.addEventListener('touchend', unlock, {passive: true});
     window.addEventListener('keydown', unlock);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('click', unlock);
+      window.removeEventListener('touchend', unlock);
       window.removeEventListener('keydown', unlock);
     };
   }, []);
@@ -497,7 +502,7 @@ export default function App() {
         ref={headerRef}
         className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#0e1320]/96 pt-[env(safe-area-inset-top)] backdrop-blur-md"
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
           <button
             type="button"
             onClick={() => navigate('map')}
@@ -614,7 +619,7 @@ export default function App() {
       <main
         ref={mainRef}
         tabIndex={-1}
-        className="relative z-20 mx-auto max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] focus:outline-none sm:px-6 sm:pt-[calc(3.5rem+env(safe-area-inset-top)+2.5rem)]"
+        className="relative z-20 mx-auto max-w-6xl pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] focus:outline-none sm:px-6 sm:pt-[calc(3.5rem+env(safe-area-inset-top)+2.5rem)]"
       >
         {activeChapter === 'map' && (
           <MapHub

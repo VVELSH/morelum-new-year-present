@@ -232,7 +232,7 @@ export async function renderKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl
     try {
       await Promise.race([
         document.fonts.ready,
-        new Promise((resolve) => window.setTimeout(resolve, 1200)),
+        new Promise((resolve) => window.setTimeout(resolve, 2500)),
       ]);
     } catch {
       // continue with fallback fonts

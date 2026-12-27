@@ -217,8 +217,10 @@ export function SnowAndFireworks({fireworkSignal}: SnowAndFireworksProps) {
 
     const width = window.innerWidth;
     const height = window.innerHeight;
-    canvas.width = width;
-    canvas.height = height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     canvas.style.visibility = 'visible';
 
     const bursts = 3;
@@ -251,7 +253,7 @@ export function SnowAndFireworks({fireworkSignal}: SnowAndFireworksProps) {
       lastTime = now;
       const dt60 = dt * 60;
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, width, height);
 
       const alive: FireworkParticle[] = [];
       for (const p of particlesRef.current) {

@@ -228,7 +228,7 @@ export function SortChapter({
               key={currentCard.id}
               data-testid="sort-active-card"
               onPointerDown={(e) => {
-                if (e.pointerType === 'touch' && e.clientX < 20) return;
+                if (e.pointerType === 'touch' && e.clientX < 34) return;
                 swipeStartXRef.current = e.clientX;
                 e.currentTarget.setPointerCapture(e.pointerId);
               }}

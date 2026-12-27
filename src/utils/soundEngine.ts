@@ -116,6 +116,10 @@ class WinterSoundEngine {
     }
   }
 
+  public isRunning(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
   public unlockAndStartIfEnabled(): void {
     if (!this.enabled) return;
     const ctx = this.ensureContext();

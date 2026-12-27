@@ -10,10 +10,7 @@ import {
   pad2,
 } from '../utils/questLogic';
 
-function isInAppBrowser(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /Telegram|FBAN|FBAV|Instagram|Line\/|VKClient|VkApp/i.test(navigator.userAgent);
-}
+import {isInAppBrowser} from '../utils/browser';
 
 function TomskCountdown({onArrivedChange}: {onArrivedChange: (arrived: boolean) => void}) {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
