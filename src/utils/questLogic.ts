@@ -173,7 +173,7 @@ export const ARCADE_ITEM_SPECS: Record<ArcadeItemKind, ArcadeItemSpec> = {
   snowflake: {kind: 'snowflake', points: 1, damage: 0, radius: 15, speedMin: 115, speedMax: 170, label: '+1'},
   heart: {kind: 'heart', points: 2, damage: 0, radius: 16, speedMin: 130, speedMax: 185, label: '+2'},
   gift: {kind: 'gift', points: 3, damage: 0, radius: 18, speedMin: 145, speedMax: 205, label: '+3'},
-  kitten: {kind: 'kitten', points: 4, damage: 0, radius: 22, speedMin: 145, speedMax: 195, label: '+4 котёнок'},
+  kitten: {kind: 'kitten', points: 5, damage: 0, radius: 22, speedMin: 145, speedMax: 195, label: '+5 котёнок'},
   puppy: {kind: 'puppy', points: 5, damage: 0, radius: 23, speedMin: 150, speedMax: 210, label: '+5 щенок'},
   mandarin: {kind: 'mandarin', points: 5, damage: 0, radius: 17, speedMin: 165, speedMax: 225, label: '+5 мандарин'},
   stone: {kind: 'stone', points: 0, damage: 1, radius: 19, speedMin: 155, speedMax: 225, label: 'камни'},
@@ -212,7 +212,7 @@ export function resolveArcadeCatch(
   } else if (kind === 'puppy') {
     notice = 'Зимний щенок: +5';
   } else if (kind === 'kitten') {
-    notice = 'Сонный котёнок: +4';
+    notice = 'Сонный котёнок: +5';
   }
 
   return {

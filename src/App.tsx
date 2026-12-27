@@ -375,7 +375,7 @@ export default function App() {
       <ParallaxBackdrop />
 
       {/* Strict 3-zone top bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0e1320]/94">
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#0e1320]/96 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
           <button
             type="button"
@@ -489,7 +489,7 @@ export default function App() {
         )}
       </header>
 
-      <main className="relative z-20 mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-10">
+      <main className="relative z-20 mx-auto max-w-6xl px-4 pt-[calc(3.5rem+env(safe-area-inset-top)+2rem)] sm:px-6 sm:pt-[calc(3.5rem+env(safe-area-inset-top)+2.5rem)]">
         {activeChapter === 'map' && (
           <MapHub
             keyStatus={keyStatus}
@@ -591,7 +591,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-up fixed bottom-5 left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-center text-sm font-medium leading-snug text-[#ece8f2] shadow-xl shadow-black/40"
+          className="animate-fade-up fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-[60] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-[#d9b675]/45 bg-[#1e1830]/95 px-5 py-3 text-center text-sm font-medium leading-snug text-[#ece8f2] shadow-xl shadow-black/40"
         >
           {toast}
         </div>

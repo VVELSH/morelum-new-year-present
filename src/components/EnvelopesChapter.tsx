@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Check, MailOpen, Mail, X, ArrowRight} from 'lucide-react';
 import {ARRIVAL_ISO_TOMSK, ENVELOPES, type EnvelopeItem} from '../data/questContent';
 import {getCountdownParts} from '../utils/questLogic';
@@ -16,6 +17,7 @@ export function EnvelopesChapter({
 }: EnvelopesChapterProps) {
   const [activeEnvelope, setActiveEnvelope] = useState<EnvelopeItem | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const allDone = openedIds.length >= ENVELOPES.length;
   const arrivalPassed = getCountdownParts(ARRIVAL_ISO_TOMSK).arrived;
@@ -43,12 +45,16 @@ export function EnvelopesChapter({
 
   useEffect(() => {
     if (!activeEnvelope) return;
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+    }
     const dialogEl = dialogRef.current;
     if (dialogEl) {
-      dialogEl.scrollTop = 0;
       const firstFocusable = dialogEl.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
       firstFocusable?.focus();
     }
@@ -78,7 +84,8 @@ export function EnvelopesChapter({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activeEnvelope]);
@@ -182,116 +189,124 @@ export function EnvelopesChapter({
         })}
       </div>
 
-      {activeEnvelope && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="envelope-dialog-title"
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4"
-          onClick={closeModal}
-        >
-          <article
-            ref={dialogRef}
-            onClick={(e) => e.stopPropagation()}
-            className="surface-elevated animate-envelope-pop relative max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-2xl p-6 shadow-2xl sm:p-9"
+      {activeEnvelope &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="envelope-dialog-title"
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+            onClick={closeModal}
           >
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label="Закрыть конверт"
-              className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-[#a8a2bc] transition-colors hover:text-[#ece8f2]"
+            <article
+              ref={dialogRef}
+              onClick={(e) => e.stopPropagation()}
+              className="surface-elevated animate-envelope-pop relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl shadow-2xl"
             >
-              <X aria-hidden="true" className="h-4 w-4" />
-            </button>
+              <div className="relative shrink-0 px-6 pb-4 pt-6 sm:px-9 sm:pt-8">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  aria-label="Закрыть конверт"
+                  className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-[#a8a2bc] transition-colors hover:text-[#ece8f2]"
+                >
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </button>
 
-            <p className="font-mono text-xs text-[#d9b675]">
-              Конверт №{activeEnvelope.number} · {activeEnvelope.stamp}
-            </p>
-            <h2
-              id="envelope-dialog-title"
-              className="mt-2 pr-10 text-3xl font-semibold leading-tight text-[#ece8f2] sm:text-4xl"
-            >
-              {activeEnvelope.title}
-            </h2>
+                <p className="pr-12 font-mono text-xs text-[#d9b675]">
+                  Конверт №{activeEnvelope.number} · {activeEnvelope.stamp}
+                </p>
+                <h2
+                  id="envelope-dialog-title"
+                  className="mt-2 pr-12 text-3xl font-semibold leading-tight text-[#ece8f2] sm:text-4xl"
+                >
+                  {activeEnvelope.title}
+                </h2>
+              </div>
 
-            <div className="my-5 h-px bg-white/10" />
-
-            {(() => {
-              const displayed = getDisplayEnvelope(activeEnvelope);
-              return (
-                <>
-                  <div className="space-y-4 text-[15px] leading-[1.7] text-[#dcd6ea]">
-                    {displayed.body.map((paragraph, i) => (
-                      <p key={i}>{paragraph}</p>
-                    ))}
-                  </div>
-
-                  {displayed.footnote && (
-                    <p className="mt-6 border-t border-white/10 pt-4 font-mono text-xs text-[#9e98b4]">
-                      {displayed.footnote}
-                    </p>
-                  )}
-                </>
-              );
-            })()}
-
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="min-h-[42px] rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+              <div
+                ref={bodyScrollRef}
+                className="modal-scroll min-h-0 flex-1 overflow-y-auto border-y border-white/10 px-6 py-5 sm:px-9"
               >
-                К списку конвертов
-              </button>
-
-              {(() => {
-                const idx = ENVELOPES.findIndex((e) => e.id === activeEnvelope.id);
-                const next = ENVELOPES[idx + 1];
-                if (allDone) {
+                {(() => {
+                  const displayed = getDisplayEnvelope(activeEnvelope);
                   return (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {next && (
+                    <>
+                      <div className="space-y-4 text-[15px] leading-[1.7] text-[#dcd6ea]">
+                        {displayed.body.map((paragraph, i) => (
+                          <p key={i}>{paragraph}</p>
+                        ))}
+                      </div>
+
+                      {displayed.footnote && (
+                        <p className="mt-6 border-t border-white/10 pt-4 font-mono text-xs text-[#9e98b4]">
+                          {displayed.footnote}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-4 sm:px-9 sm:py-5">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="min-h-[42px] rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+                >
+                  К списку конвертов
+                </button>
+
+                {(() => {
+                  const idx = ENVELOPES.findIndex((e) => e.id === activeEnvelope.id);
+                  const next = ENVELOPES[idx + 1];
+                  if (allDone) {
+                    return (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {next && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelect(next)}
+                            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+                          >
+                            Следующий
+                            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => handleSelect(next)}
-                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-[#ece8f2] transition-colors hover:bg-white/5"
+                          onClick={() => {
+                            setActiveEnvelope(null);
+                            onNextChapter();
+                          }}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
                         >
-                          Следующий
+                          К аркаде
                           <ArrowRight aria-hidden="true" className="h-4 w-4" />
                         </button>
-                      )}
+                      </div>
+                    );
+                  }
+                  if (next) {
+                    return (
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveEnvelope(null);
-                          onNextChapter();
-                        }}
+                        onClick={() => handleSelect(next)}
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
                       >
-                        К аркаде
+                        Следующий конверт
                         <ArrowRight aria-hidden="true" className="h-4 w-4" />
                       </button>
-                    </div>
-                  );
-                }
-                if (next) {
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => handleSelect(next)}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-4 py-2 text-sm font-semibold text-[#f8f5fb] transition-colors hover:bg-[#bd4659]"
-                    >
-                      Следующий конверт
-                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                    </button>
-                  );
-                }
-                return null;
-              })()}
-            </div>
-          </article>
-        </div>
-      )}
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
+            </article>
+          </div>,
+          document.body,
+        )}
 
       {allDone && (
         <div className="flex justify-center pt-2 sm:justify-end">

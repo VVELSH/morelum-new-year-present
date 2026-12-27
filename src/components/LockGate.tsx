@@ -29,12 +29,12 @@ export function LockGate({soundOn, onToggleSound, onUnlock}: LockGateProps) {
   };
 
   return (
-    <main className="relative z-20 flex min-h-screen w-full items-center justify-center px-4 py-12">
+    <main className="relative z-20 flex min-h-[100dvh] w-full items-center justify-center px-4 py-12">
       <button
         type="button"
         onClick={onToggleSound}
         aria-label={soundOn ? 'Выключить звук' : 'Включить звук'}
-        className="fixed right-4 top-4 z-30 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-[#120f1e]/80 px-3 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/50 hover:text-[#ece8f2]"
+        className="fixed right-4 top-[max(1rem,env(safe-area-inset-top))] z-30 inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-[#120f1e]/80 px-3 text-xs font-medium text-[#c6c0d8] transition-colors hover:border-[#d9b675]/50 hover:text-[#ece8f2]"
       >
         {soundOn ? (
           <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#d9b675]" />

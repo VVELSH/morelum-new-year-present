@@ -1,4 +1,5 @@
 import {type FormEvent, useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, X} from 'lucide-react';
 import {
   ARRIVAL_ISO_TOMSK,
@@ -180,11 +181,19 @@ export function FinaleChapter({
 
   useEffect(() => {
     if (!cardPreviewUrl) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setCardPreviewUrl(null);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [cardPreviewUrl]);
 
   const isOrnamentUnlocked = (orn: OrnamentDef): boolean => {
@@ -711,45 +720,48 @@ export function FinaleChapter({
         )}
       </article>
 
-      {cardPreviewUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Предпросмотр открытки"
-          onClick={() => setCardPreviewUrl(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-        >
+      {cardPreviewUrl &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="surface-elevated relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Предпросмотр открытки"
+            onClick={() => setCardPreviewUrl(null)}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
           >
-            <button
-              type="button"
-              onClick={() => setCardPreviewUrl(null)}
-              aria-label="Закрыть предпросмотр"
-              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#120f1e]/90 text-[#ece8f2]"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="surface-elevated modal-scroll relative max-h-full w-full max-w-md overflow-y-auto rounded-2xl p-4 text-center shadow-2xl"
             >
-              <X aria-hidden="true" className="h-4 w-4" />
-            </button>
-            <p className="mb-3 pr-10 text-xs leading-relaxed text-[#c6c0d8]">
-              Если открытка не скачалась сама, зажми картинку пальцем и выбери «Сохранить фото».
-            </p>
-            <img
-              src={cardPreviewUrl}
-              alt="Новогодняя открытка с твоей ёлкой и желанием"
-              className="mx-auto w-full rounded-xl border border-[#d9b675]/35"
-            />
-            <a
-              href={cardPreviewUrl}
-              download="arkhiv-ems-otkrytka-2027.png"
-              className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
-            >
-              <Download aria-hidden="true" className="h-4 w-4" />
-              Скачать PNG
-            </a>
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setCardPreviewUrl(null)}
+                aria-label="Закрыть предпросмотр"
+                className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-[#120f1e]/90 text-[#ece8f2]"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+              <p className="mb-3 pr-10 text-xs leading-relaxed text-[#c6c0d8]">
+                Если открытка не скачалась сама, зажми картинку пальцем и выбери «Сохранить фото».
+              </p>
+              <img
+                src={cardPreviewUrl}
+                alt="Новогодняя открытка с твоей ёлкой и желанием"
+                className="mx-auto w-full rounded-xl border border-[#d9b675]/35"
+              />
+              <a
+                href={cardPreviewUrl}
+                download="arkhiv-ems-otkrytka-2027.png"
+                className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+              >
+                <Download aria-hidden="true" className="h-4 w-4" />
+                Скачать PNG
+              </a>
+            </div>
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }
