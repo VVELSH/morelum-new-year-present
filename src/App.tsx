@@ -82,9 +82,28 @@ export default function App() {
   const [fireworkSignal, setFireworkSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [chapterTransition, setChapterTransition] = useState<TransitionState | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   const transitionIdRef = useRef(0);
   const transitionTimersRef = useRef<{swap?: number; done?: number}>({});
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     progressRef.current = progress;
@@ -228,6 +247,7 @@ export default function App() {
 
   const handleWinCertificate = (id: string) => {
     const curr = progressRef.current;
+    if (!curr.unlocked) return;
     const nextSpins = curr.spinsUsed + 1;
     const nextWon = curr.wonCertificates.includes(id)
       ? curr.wonCertificates
@@ -375,7 +395,10 @@ export default function App() {
       <ParallaxBackdrop />
 
       {/* Strict 3-zone top bar */}
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#0e1320]/96 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <header
+        ref={headerRef}
+        className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#0e1320]/96 pt-[env(safe-area-inset-top)] backdrop-blur-md"
+      >
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
           <button
             type="button"

@@ -217,7 +217,13 @@ export function WheelChapter({
                       ? ['Обнимашки', 'и массаж']
                       : cert.id === 'cert-show'
                         ? ['Беременна', 'в 16']
-                        : [cert.shortTitle];
+                        : cert.id === 'cert-graphics'
+                          ? ['Инж.', 'графика']
+                          : cert.id === 'cert-dog'
+                            ? ['Выбор', 'питомца']
+                            : cert.id === 'cert-choice'
+                              ? ['Выбор', 'вечера']
+                              : [cert.shortTitle];
                   const textAngle = mid > 180 ? mid + 90 : mid - 90;
                   return (
                     <g key={cert.id}>

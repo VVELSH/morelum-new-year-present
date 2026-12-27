@@ -51,7 +51,7 @@ const SPAWN_WEIGHTS: Array<{kind: ArcadeItemKind; weight: number}> = [
   {kind: 'gift', weight: 14},
   {kind: 'mandarin', weight: 10},
   {kind: 'puppy', weight: 8},
-  {kind: 'kitten', weight: 7},
+  {kind: 'kitten', weight: 8},
   {kind: 'stone', weight: 12},
   {kind: 'drawing', weight: 9},
 ];
@@ -137,12 +137,25 @@ export function ArcadeChapter({
     keysRef.current.left = false;
     keysRef.current.right = false;
     if (gameStateRef.current === 'PLAYING') {
+      if (allergyTimerRef.current !== null) {
+        window.clearTimeout(allergyTimerRef.current);
+        allergyTimerRef.current = null;
+      }
+      setAllergyFlash(false);
       gameStateRef.current = 'PAUSED';
       setGameState('PAUSED');
     } else if (gameStateRef.current === 'PAUSED') {
       gameStateRef.current = 'PLAYING';
       setGameState('PLAYING');
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (allergyTimerRef.current !== null) {
+        window.clearTimeout(allergyTimerRef.current);
+      }
+    };
   }, []);
 
   const drawItem = useCallback((ctx: CanvasRenderingContext2D, item: FallingItem) => {
@@ -374,7 +387,7 @@ export function ArcadeChapter({
           for (let attempt = 0; attempt < 8; attempt += 1) {
             const candidate = minX + Math.random() * (maxX - minX);
             const tooClose = itemsRef.current.some(
-              (other) => other.y < 110 && Math.abs(other.x - candidate) < 76,
+              (other) => other.y < 140 && Math.abs(other.x - candidate) < 90,
             );
             x = candidate;
             if (!tooClose) break;
@@ -498,7 +511,6 @@ export function ArcadeChapter({
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      if (allergyTimerRef.current !== null) window.clearTimeout(allergyTimerRef.current);
     };
   }, [drawItem, gameState]);
 
@@ -523,6 +535,11 @@ export function ArcadeChapter({
       keysRef.current.left = false;
       keysRef.current.right = false;
       if (document.hidden && gameStateRef.current === 'PLAYING') {
+        if (allergyTimerRef.current !== null) {
+          window.clearTimeout(allergyTimerRef.current);
+          allergyTimerRef.current = null;
+        }
+        setAllergyFlash(false);
         gameStateRef.current = 'PAUSED';
         setGameState('PAUSED');
       }
@@ -749,12 +766,15 @@ export function ArcadeChapter({
             <span>Снежинка +1</span>
             <span>Сердце +2</span>
             <span>Подарок +3</span>
-            <span>Котёнок +4</span>
+            <span>Котёнок +5</span>
             <span>Щенок +5</span>
             <span className="text-[#e09d5e]">Мандарин +5</span>
             <span className="text-[#e08b97]">Камни / Чертёж −1 жизнь</span>
           </div>
 
+          <p className="text-center text-[11px] text-[#8f89a5] sm:hidden">
+            Можно водить пальцем прямо по полю или жать кнопки ниже
+          </p>
           <div className="flex items-center gap-2 sm:hidden">
             <button
               type="button"

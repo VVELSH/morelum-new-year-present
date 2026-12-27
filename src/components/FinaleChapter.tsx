@@ -1,6 +1,6 @@
 import {type FormEvent, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, X} from 'lucide-react';
+import {Sparkles, Lock, RotateCcw, ArrowRight, Wand2, Copy, Download, Share2, X} from 'lucide-react';
 import {
   ARRIVAL_ISO_TOMSK,
   ASSETS,
@@ -164,6 +164,7 @@ export function FinaleChapter({
   const [cardSaved, setCardSaved] = useState(false);
   const [cardError, setCardError] = useState<string | null>(null);
   const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
+  const [cardBlob, setCardBlob] = useState<Blob | null>(null);
   const [cardGenerating, setCardGenerating] = useState(false);
   const [confirmAuto, setConfirmAuto] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
@@ -245,18 +246,21 @@ export function FinaleChapter({
     setCardGenerating(true);
     setCardError(null);
     try {
+      const effectiveWish = draftWish.trim() || wishText;
       const result = await downloadKeepsakeCard({
         placedOrnaments,
-        wishText,
+        wishText: effectiveWish,
         wonCertificateIds,
         keysCount: keyStatus.count,
         keysTotal: keyStatus.total,
+        arrivalPassed,
       });
       setCardSaved(result.downloaded);
+      setCardBlob(result.blob);
       if (!result.downloaded) {
         setCardPreviewUrl(result.dataUrl);
       } else {
-        // Also let mobile WebView users preview/long-press if browser ignored download
+        // Also let mobile WebView users preview/share/long-press if browser ignored download
         const isMobileWebView = /iPhone|iPad|iPod|Telegram|FBAN|FBAV|Instagram|VKClient/i.test(
           navigator.userAgent,
         );
@@ -270,6 +274,31 @@ export function FinaleChapter({
       setCardError('Не вышло собрать открытку. Попробуй ещё раз.');
     } finally {
       setCardGenerating(false);
+    }
+  };
+
+  const canShareFile =
+    Boolean(cardBlob) &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.canShare === 'function' &&
+    typeof File !== 'undefined' &&
+    (() => {
+      try {
+        return navigator.canShare({
+          files: [new File([cardBlob!], 'arkhiv-ems-otkrytka-2027.png', {type: 'image/png'})],
+        });
+      } catch {
+        return false;
+      }
+    })();
+
+  const handleShareCard = async () => {
+    if (!cardBlob) return;
+    try {
+      const file = new File([cardBlob], 'arkhiv-ems-otkrytka-2027.png', {type: 'image/png'});
+      await navigator.share({files: [file], title: 'Открытка · Архив EMS'});
+    } catch {
+      // user cancelled or share unavailable
     }
   };
 
@@ -683,10 +712,19 @@ export function FinaleChapter({
           <div className="space-y-4 text-[15px] leading-[1.78] text-[#dfd9ec] sm:text-base">
             {LETTER_PARAGRAPHS.map((paragraph, index) => {
               const text = arrivalPassed
-                ? paragraph.replace(
-                    'и сейчас считаю часы до 30 декабря, до 06:50 утра.',
-                    'и рад, что наша четвёртая встреча в Томске уже наступила.',
-                  )
+                ? paragraph
+                    .replace(
+                      'и сейчас считаю часы до 30 декабря, до 06:50 утра.',
+                      'и рад, что наша четвёртая встреча в Томске уже наступила.',
+                    )
+                    .replace(
+                      'Может, успеем ещё вторую и третью часть до автобуса, а остальные досмотрим уже вместе в Томске.',
+                      'Остальные части уже можно спокойно досматривать вместе в Томске.',
+                    )
+                    .replace(
+                      'доезжай спокойно и до встречи в Томске.',
+                      'спасибо, что ты рядом.',
+                    )
                 : paragraph;
               return <p key={index}>{text}</p>;
             })}
@@ -750,14 +788,26 @@ export function FinaleChapter({
                 alt="Новогодняя открытка с твоей ёлкой и желанием"
                 className="mx-auto w-full rounded-xl border border-[#d9b675]/35"
               />
-              <a
-                href={cardPreviewUrl}
-                download="arkhiv-ems-otkrytka-2027.png"
-                className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
-              >
-                <Download aria-hidden="true" className="h-4 w-4" />
-                Скачать PNG
-              </a>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {canShareFile && (
+                  <button
+                    type="button"
+                    onClick={handleShareCard}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#d9b675]/45 px-4 py-2 text-sm font-medium text-[#d9b675] hover:bg-[#d9b675]/10"
+                  >
+                    <Share2 aria-hidden="true" className="h-4 w-4" />
+                    Поделиться
+                  </button>
+                )}
+                <a
+                  href={cardPreviewUrl}
+                  download="arkhiv-ems-otkrytka-2027.png"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#a63a4b] px-5 py-2 text-sm font-semibold text-[#f8f5fb] hover:bg-[#bd4659]"
+                >
+                  <Download aria-hidden="true" className="h-4 w-4" />
+                  Скачать PNG
+                </a>
+              </div>
             </div>
           </div>,
           document.body,

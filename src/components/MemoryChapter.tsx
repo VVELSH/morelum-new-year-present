@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowRight,
   Check,
@@ -118,7 +118,7 @@ export function MemoryChapter({
     }
   };
 
-  const pairMap = new Map(MEMORY_PAIRS.map((p) => [p.id, p]));
+  const pairMap = useMemo(() => new Map(MEMORY_PAIRS.map((p) => [p.id, p])), []);
 
   return (
     <section className="space-y-8 pb-16 animate-fade-up">
@@ -188,7 +188,9 @@ export function MemoryChapter({
                     <span className="text-[11px] font-semibold leading-tight text-[#ece8f2] sm:text-xs">
                       {pair.label}
                     </span>
-                    <span className="hidden text-[10px] text-[#a8a2bc] sm:inline">{pair.hint}</span>
+                    <span className="text-[9.5px] leading-tight text-[#a8a2bc] sm:text-[10px]">
+                      {pair.hint}
+                    </span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-1">

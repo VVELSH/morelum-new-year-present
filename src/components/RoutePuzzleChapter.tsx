@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowRight, Check, RotateCcw} from 'lucide-react';
 import {
+  ROUTE_SOLVED_ROTATIONS,
   type RouteTileState,
   createInitialRouteBoard,
   createRouteBoard,
@@ -93,11 +94,18 @@ export function RoutePuzzleChapter({
   onComplete,
   onNextChapter,
 }: RoutePuzzleChapterProps) {
-  const [board, setBoard] = useState<RouteTileState[]>(createInitialRouteBoard);
+  const [board, setBoard] = useState<RouteTileState[]>(() => {
+    const base = createInitialRouteBoard();
+    if (!alreadyWon) return base;
+    return base.map((tile) => {
+      const solvedRot = ROUTE_SOLVED_ROTATIONS[tile.id];
+      return solvedRot !== undefined ? {...tile, rotation: solvedRot} : tile;
+    });
+  });
   const [taps, setTaps] = useState(0);
   const [justSolved, setJustSolved] = useState(false);
   const [replaying, setReplaying] = useState(false);
-  const notifiedSolvedRef = useRef(false);
+  const notifiedSolvedRef = useRef(alreadyWon);
 
   const evalResult = useMemo(() => evaluateRouteBoard(board), [board]);
   const connectedSet = useMemo(() => new Set(evalResult.connectedIds), [evalResult.connectedIds]);

@@ -19,15 +19,23 @@ interface SortChapterProps {
   onNextChapter: () => void;
 }
 
+const PRIORITY_SORT_IDS = new Set(['s-bb', 's-hp']);
+
 function shuffledDeck(): SortCardDef[] {
-  const arr = [...SORT_DECK];
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  return arr;
+  const shuffle = (items: SortCardDef[]) => {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  };
+  const priority = SORT_DECK.filter((c) => PRIORITY_SORT_IDS.has(c.id));
+  const rest = shuffle(SORT_DECK.filter((c) => !PRIORITY_SORT_IDS.has(c.id)));
+  const front = shuffle([...priority, ...rest.slice(0, 6)]);
+  return [...front, ...rest.slice(6)];
 }
 
 export function SortChapter({
@@ -64,7 +72,9 @@ export function SortChapter({
       ? {...rawCard, detail: 'Наша четвёртая встреча в Томске'}
       : rawCard && arrivalPassed && rawCard.id === 's-hugs'
         ? {...rawCard, detail: 'В любой момент нашей встречи'}
-        : rawCard;
+        : rawCard && arrivalPassed && rawCard.id === 's-hp'
+          ? {...rawCard, detail: 'Начали по Дискорду, досматриваем уже вместе'}
+          : rawCard;
 
   const handleChoice = useCallback(
     (choice: SortChoice) => {
@@ -118,6 +128,9 @@ export function SortChapter({
   useEffect(() => {
     if (phase !== 'PLAYING') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.body.style.overflow === 'hidden') return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         handleChoice('drop');

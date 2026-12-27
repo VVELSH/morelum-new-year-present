@@ -11,6 +11,7 @@ interface ScratchTileProps {
 function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
+  const movedRef = useRef(false);
   const strokeCountRef = useRef(0);
 
   useEffect(() => {
@@ -106,14 +107,14 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
             Открыто
           </span>
         ) : (
-          <button
-            type="button"
-            onClick={() => onReveal(card.id)}
-            className="inline-flex min-h-[28px] items-center gap-1 text-xs text-[#c6c0d8] transition-colors hover:text-[#d9b675]"
-          >
-            <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-            Открыть
-          </button>
+            <button
+              type="button"
+              onClick={() => onReveal(card.id)}
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg px-2 text-xs text-[#c6c0d8] transition-colors hover:bg-white/5 hover:text-[#d9b675]"
+            >
+              <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+              Открыть
+            </button>
         )}
       </div>
 
@@ -132,19 +133,22 @@ function ScratchTile({card, scratched, onReveal}: ScratchTileProps) {
           onPointerDown={(e) => {
             if (scratched) return;
             drawingRef.current = true;
+            movedRef.current = false;
             e.currentTarget.setPointerCapture(e.pointerId);
             scratchAt(e.clientX, e.clientY);
           }}
           onPointerMove={(e) => {
             if (!drawingRef.current || scratched) return;
+            movedRef.current = true;
             scratchAt(e.clientX, e.clientY);
           }}
           onPointerUp={() => {
             drawingRef.current = false;
-            checkClearedRatio();
+            if (movedRef.current) checkClearedRatio();
           }}
           onPointerCancel={() => {
             drawingRef.current = false;
+            movedRef.current = false;
           }}
           className={`absolute inset-0 h-full w-full rounded-xl transition-opacity duration-300 ease-out ${
             scratched

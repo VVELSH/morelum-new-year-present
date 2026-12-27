@@ -14,6 +14,81 @@ function isInAppBrowser(): boolean {
   return /Telegram|FBAN|FBAV|Instagram|Line\/|VKClient|VkApp/i.test(navigator.userAgent);
 }
 
+function TomskCountdown({onArrivedChange}: {onArrivedChange: (arrived: boolean) => void}) {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const countdown = getCountdownParts(ARRIVAL_ISO_TOMSK, nowMs);
+
+  useEffect(() => {
+    if (countdown.arrived) {
+      onArrivedChange(true);
+      return;
+    }
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [countdown.arrived, onArrivedChange]);
+
+  return (
+    <div className="rounded-xl border border-white/12 bg-[#111021]/85 p-5 sm:p-6">
+      <p className="font-mono text-xs tracking-[0.1em] text-[#a8a2bc]">
+        {countdown.arrived ? 'Томск · 30 декабря' : 'Приезд в Томск · 30 декабря, 06:50'}
+      </p>
+      {countdown.arrived ? (
+        <div className="mt-4">
+          <p className="font-display text-3xl font-semibold text-[#d9b675]">
+            Время пришло
+          </p>
+          <p className="mt-1 text-sm text-[#c6c0d8]">
+            30 декабря, 06:50 уже наступило. Четвёртая встреча здесь.
+          </p>
+        </div>
+      ) : (
+        <div
+          className="mt-4 grid grid-cols-4 gap-2 text-center"
+          aria-label={`До встречи осталось ${countdown.days} ${getRussianPlural(countdown.days, 'день', 'дня', 'дней')} ${countdown.hours} ${getRussianPlural(countdown.hours, 'час', 'часа', 'часов')} ${countdown.minutes} ${getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут')} ${countdown.seconds} ${getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд')}`}
+        >
+          {[
+            {
+              key: 'days',
+              val: String(countdown.days),
+              unit: getRussianPlural(countdown.days, 'день', 'дня', 'дней'),
+            },
+            {
+              key: 'hours',
+              val: pad2(countdown.hours),
+              unit: getRussianPlural(countdown.hours, 'час', 'часа', 'часов'),
+            },
+            {
+              key: 'minutes',
+              val: pad2(countdown.minutes),
+              unit: getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут'),
+            },
+            {
+              key: 'seconds',
+              val: pad2(countdown.seconds),
+              unit: getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд'),
+            },
+          ].map((item) => (
+            <div
+              key={item.key}
+              className="rounded-lg border border-white/10 bg-[#19162a] px-2 py-3"
+            >
+              <div className="font-mono text-2xl font-medium text-[#ece8f2] tabular-nums sm:text-3xl">
+                {item.val}
+              </div>
+              <div className="mt-1 text-[11px] text-[#9e98b4]">{item.unit}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-4 text-xs text-[#9e98b4]">
+        {countdown.arrived
+          ? 'Три встречи были в Новосибирске, Томске и Барнауле. Четвёртая уже состоялась.'
+          : 'Три встречи уже были: Новосибирск, Томск, Барнаул. Четвёртая будет новогодней.'}
+      </p>
+    </div>
+  );
+}
+
 interface MapHubProps {
   keyStatus: KeyStatus;
   openedEnvelopesCount: number;
@@ -40,27 +115,22 @@ export function MapHub({
   onResetProgress,
 }: MapHubProps) {
   const [selectedCity, setSelectedCity] = useState<string>('novosibirsk');
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [arrived, setArrived] = useState<boolean>(() => getCountdownParts(ARRIVAL_ISO_TOMSK).arrived);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showWebViewTip, setShowWebViewTip] = useState(() => isInAppBrowser());
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const countdown = getCountdownParts(ARRIVAL_ISO_TOMSK, nowMs);
   const stops = useMemo(
     () =>
       ROUTE_STOPS.map((stop) =>
-        stop.id === 'tomsk' && countdown.arrived
+        stop.id === 'tomsk' && arrived
           ? {
               ...stop,
+              label: 'Встреча состоялась',
               detail: 'Четвёртая встреча состоялась. Новый год встречаем здесь, вместе.',
             }
           : stop,
       ),
-    [countdown.arrived],
+    [arrived],
   );
   const activeStop = stops.find((s) => s.id === selectedCity) ?? stops[1];
 
@@ -200,64 +270,7 @@ export function MapHub({
 
           {/* Live Tomsk countdown */}
           <div className="lg:col-span-5">
-            <div className="rounded-xl border border-white/12 bg-[#111021]/85 p-5 sm:p-6">
-              <p className="font-mono text-xs tracking-[0.1em] text-[#a8a2bc]">
-                Приезд в Томск · 30 декабря, 06:50
-              </p>
-              {countdown.arrived ? (
-                <div className="mt-4">
-                  <p className="font-display text-3xl font-semibold text-[#d9b675]">
-                    Время пришло
-                  </p>
-                  <p className="mt-1 text-sm text-[#c6c0d8]">
-                    30 декабря, 06:50 уже наступило. Четвёртая встреча здесь.
-                  </p>
-                </div>
-              ) : (
-                <div
-                  className="mt-4 grid grid-cols-4 gap-2 text-center"
-                  aria-label={`До встречи осталось ${countdown.days} ${getRussianPlural(countdown.days, 'день', 'дня', 'дней')} ${countdown.hours} ${getRussianPlural(countdown.hours, 'час', 'часа', 'часов')} ${countdown.minutes} ${getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут')} ${countdown.seconds} ${getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд')}`}
-                >
-                  {[
-                    {
-                      key: 'days',
-                      val: String(countdown.days),
-                      unit: getRussianPlural(countdown.days, 'день', 'дня', 'дней'),
-                    },
-                    {
-                      key: 'hours',
-                      val: pad2(countdown.hours),
-                      unit: getRussianPlural(countdown.hours, 'час', 'часа', 'часов'),
-                    },
-                    {
-                      key: 'minutes',
-                      val: pad2(countdown.minutes),
-                      unit: getRussianPlural(countdown.minutes, 'минута', 'минуты', 'минут'),
-                    },
-                    {
-                      key: 'seconds',
-                      val: pad2(countdown.seconds),
-                      unit: getRussianPlural(countdown.seconds, 'секунда', 'секунды', 'секунд'),
-                    },
-                  ].map((item) => (
-                    <div
-                      key={item.key}
-                      className="rounded-lg border border-white/10 bg-[#19162a] px-2 py-3"
-                    >
-                      <div className="font-mono text-2xl font-medium text-[#ece8f2] tabular-nums sm:text-3xl">
-                        {item.val}
-                      </div>
-                      <div className="mt-1 text-[11px] text-[#9e98b4]">{item.unit}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <p className="mt-4 text-xs text-[#9e98b4]">
-                {countdown.arrived
-                  ? 'Три встречи были в Новосибирске, Томске и Барнауле. Четвёртая уже состоялась.'
-                  : 'Три встречи уже были: Новосибирск, Томск, Барнаул. Четвёртая будет новогодней.'}
-              </p>
-            </div>
+            <TomskCountdown onArrivedChange={setArrived} />
           </div>
         </div>
       </section>

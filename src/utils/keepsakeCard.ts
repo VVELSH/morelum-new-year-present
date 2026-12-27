@@ -6,6 +6,7 @@ interface KeepsakeInput {
   wonCertificateIds: string[];
   keysCount: number;
   keysTotal: number;
+  arrivalPassed?: boolean;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -307,7 +308,11 @@ export async function renderKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl
 
   ctx.fillStyle = '#a8a2bc';
   ctx.font = '400 24px "Manrope", system-ui, sans-serif';
-  ctx.fillText('30 декабря · 06:50 · Томск', W / 2, 246);
+  ctx.fillText(
+    input.arrivalPassed ? 'Томск · декабрь 2026' : '30 декабря · 06:50 · Томск',
+    W / 2,
+    246,
+  );
 
   // Divider line
   ctx.strokeStyle = 'rgba(217, 182, 117, 0.35)';
@@ -416,7 +421,9 @@ export async function renderKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl
   return {dataUrl, blob};
 }
 
-export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<{dataUrl: string; downloaded: boolean}> {
+export async function downloadKeepsakeCard(
+  input: KeepsakeInput,
+): Promise<{dataUrl: string; blob: Blob | null; downloaded: boolean}> {
   const {dataUrl, blob} = await renderKeepsakeCard(input);
   const filename = 'arkhiv-ems-otkrytka-2027.png';
 
@@ -431,8 +438,8 @@ export async function downloadKeepsakeCard(input: KeepsakeInput): Promise<{dataU
     if (blob) {
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
     }
-    return {dataUrl, downloaded: true};
+    return {dataUrl, blob, downloaded: true};
   } catch {
-    return {dataUrl, downloaded: false};
+    return {dataUrl, blob, downloaded: false};
   }
 }
